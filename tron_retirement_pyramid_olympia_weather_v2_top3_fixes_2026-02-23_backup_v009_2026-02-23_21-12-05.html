@@ -1,0 +1,2987 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tron Retirement Pyramid - Offline Single File</title>
+  <style>
+    :root {
+      --bg-top: #03040d;
+      --bg-bottom: #071124;
+      --neon-cyan: #3ff3ff;
+      --neon-blue: #4f95ff;
+      --hud-bg: rgba(7, 14, 29, 0.72);
+      --hud-border: rgba(79, 149, 255, 0.42);
+      --ticker-bg: rgba(2, 8, 16, 0.82);
+      --text-main: #d6eeff;
+      --text-dim: #8fb3d0;
+      --success: #74ff96;
+      --critical: #ff7e7e;
+    }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 20%, var(--bg-bottom) 0%, var(--bg-top) 72%);
+      color: var(--text-main);
+      font-family: "Eurostile", "Bank Gothic", "Microgramma D Extended", "Trebuchet MS", Arial, sans-serif;
+      user-select: none;
+    }
+
+    #scene {
+      display: block;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+    }
+
+    #hud {
+      position: fixed;
+      top: 10px;
+      left: 14px;
+      right: 14px;
+      width: auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    .panel {
+      border: 1px solid var(--hud-border);
+      background: linear-gradient(145deg, rgba(3, 12, 26, 0.78), var(--hud-bg));
+      box-shadow: 0 0 24px rgba(63, 243, 255, 0.13), inset 0 0 30px rgba(79, 149, 255, 0.12);
+      border-radius: 8px;
+      padding: 14px 20px 16px 20px;
+      backdrop-filter: blur(3px);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .panel h2 {
+      margin: 0;
+      font-family: "Eurostile Extended", "Bank Gothic", "Microgramma D Extended", sans-serif;
+      font-size: clamp(20px, 2.35vw, 36px);
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      color: var(--neon-cyan);
+      text-transform: uppercase;
+      text-shadow: 0 0 14px rgba(63, 243, 255, 0.6);
+    }
+
+    .metrics {
+      margin: 0;
+      font-family: "Eurostile Extended", "Bank Gothic", "Microgramma D Extended", "Segoe UI", sans-serif;
+      font-size: clamp(20px, 1.65vw, 32px);
+      letter-spacing: 0.05em;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.42;
+      white-space: pre-line;
+      overflow: visible;
+      text-overflow: clip;
+      text-shadow:
+        0 0 8px rgba(98, 193, 255, 0.45),
+        0 0 18px rgba(71, 134, 255, 0.2);
+      font-variant-numeric: tabular-nums;
+    }
+
+    #statusLine {
+      position: fixed;
+      top: 200px;
+      left: 16px;
+      z-index: 11;
+      font-size: clamp(11px, 1.1vw, 13px);
+      color: var(--text-dim);
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      padding: 8px 11px;
+      border: 1px solid rgba(79, 149, 255, 0.35);
+      background: rgba(3, 9, 20, 0.72);
+      border-radius: 6px;
+      max-width: min(96vw, 1240px);
+      white-space: normal;
+      overflow: visible;
+      pointer-events: none;
+      box-shadow: 0 0 20px rgba(79, 149, 255, 0.16);
+      min-height: 2.6em;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 5px;
+    }
+
+    #simTimeDisplay {
+      color: var(--text-main);
+      font-weight: 700;
+      text-shadow: 0 0 11px rgba(85, 170, 255, 0.24);
+      white-space: nowrap;
+    }
+
+    #simTimeDisplay.live {
+      color: var(--success);
+      text-shadow: 0 0 14px rgba(116, 255, 150, 0.5);
+    }
+
+    #blockInfoDisplay {
+      color: var(--text-dim);
+      white-space: normal;
+    }
+
+    #controlsHint {
+      position: fixed;
+      right: 16px;
+      top: 322px;
+      z-index: 11;
+      max-width: min(42vw, 460px);
+      border-radius: 6px;
+      border: 1px solid rgba(63, 243, 255, 0.35);
+      background: rgba(2, 11, 22, 0.7);
+      padding: 8px 11px;
+      font-size: clamp(11px, 1.15vw, 13px);
+      color: #b7e9ff;
+      letter-spacing: 0.03em;
+      line-height: 1.35;
+      box-shadow: 0 0 18px rgba(63, 243, 255, 0.15);
+      pointer-events: none;
+    }
+
+    #tickerWrap {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 13;
+      height: clamp(30px, 4.8vh, 40px);
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      border-top: 1px solid rgba(79, 149, 255, 0.34);
+      background: linear-gradient(180deg, rgba(5, 16, 32, 0.85), var(--ticker-bg));
+      box-shadow: 0 -3px 24px rgba(26, 77, 160, 0.18);
+    }
+
+    #tickerTrack {
+      white-space: nowrap;
+      font-size: clamp(12px, 1.4vw, 15px);
+      letter-spacing: 0.11em;
+      color: #9dd9ff;
+      padding-left: 100%;
+      will-change: transform;
+      animation: ticker 48s linear infinite;
+      text-shadow: 0 0 9px rgba(77, 154, 255, 0.3);
+    }
+
+    @keyframes ticker {
+      from { transform: translateX(0); }
+      to { transform: translateX(-100%); }
+    }
+
+    #soundToggle {
+      position: fixed;
+      right: 16px;
+      top: 188px;
+      z-index: 16;
+      font-size: clamp(11px, 1.1vw, 13px);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #d6f4ff;
+      border: 1px solid rgba(63, 243, 255, 0.5);
+      border-radius: 8px;
+      padding: 8px 12px;
+      background: rgba(4, 15, 28, 0.76);
+      box-shadow: 0 0 18px rgba(63, 243, 255, 0.16);
+      cursor: pointer;
+    }
+
+    #soundToggle.muted {
+      color: #ffd6d6;
+      border-color: rgba(255, 126, 126, 0.58);
+      box-shadow: 0 0 18px rgba(255, 126, 126, 0.16);
+    }
+
+    #droneSpeedWrap {
+      position: fixed;
+      right: 16px;
+      top: 230px;
+      z-index: 16;
+      width: min(30vw, 360px);
+      border-radius: 8px;
+      border: 1px solid rgba(63, 243, 255, 0.38);
+      background: rgba(4, 15, 28, 0.76);
+      box-shadow: 0 0 18px rgba(63, 243, 255, 0.13);
+      padding: 8px 10px 10px;
+      pointer-events: auto;
+    }
+
+    #droneSpeedLabel {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      color: #ccf2ff;
+      font-size: clamp(11px, 1.1vw, 13px);
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      text-shadow: 0 0 9px rgba(63, 243, 255, 0.24);
+    }
+
+    #droneSpeedValue {
+      color: #7ff8ff;
+      font-weight: 700;
+    }
+
+    #droneSpeedSlider {
+      width: 100%;
+      accent-color: #3ff3ff;
+      cursor: pointer;
+    }
+
+    @media (max-width: 960px) {
+      #hud { grid-template-columns: 1fr; }
+      #statusLine,
+      #controlsHint {
+        top: auto;
+        bottom: 50px;
+        max-width: 46vw;
+      }
+      #statusLine { left: 8px; }
+      #controlsHint { right: 8px; }
+      #soundToggle { right: 8px; top: 72px; }
+      #droneSpeedWrap { right: 8px; top: 112px; width: min(44vw, 320px); }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="hud">
+    <section class="panel">
+      <h2>Elapsed Time</h2>
+      <p id="elapsedMetrics" class="metrics"></p>
+    </section>
+    <section class="panel">
+      <h2>Time Remaining</h2>
+      <p id="remainingMetrics" class="metrics"></p>
+    </section>
+  </div>
+
+  <div id="statusLine">
+    <span id="simTimeDisplay"></span>
+    <span id="blockInfoDisplay"></span>
+  </div>
+
+  <div id="controlsHint">
+    Drone controls: click scene to lock pointer. Move with W/A/S/D, rise with R, drop with F, sprint with Shift. Use Sound toggle and Auto Drone Speed at top-right. Auto slow-orbit resumes after 60s of no input.
+  </div>
+
+  <div id="tickerWrap">
+    <div id="tickerTrack">Initializing historical event feed...</div>
+  </div>
+
+  <button id="soundToggle" type="button">Sound: On</button>
+  <div id="droneSpeedWrap">
+    <div id="droneSpeedLabel">
+      <span>Auto Drone Speed</span>
+      <span id="droneSpeedValue">1.00x</span>
+    </div>
+    <input id="droneSpeedSlider" type="range" min="0.20" max="3.00" step="0.05" value="1.00" />
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const canvas = document.getElementById('scene');
+      const mainCtx = canvas.getContext('2d', { alpha: false });
+      const staticCanvas = document.createElement('canvas');
+      const staticCtx = staticCanvas.getContext('2d');
+      let ctx = mainCtx;
+
+      const elapsedMetricsEl = document.getElementById('elapsedMetrics');
+      const remainingMetricsEl = document.getElementById('remainingMetrics');
+      const statusLineEl = document.getElementById('statusLine');
+      const simTimeDisplayEl = document.getElementById('simTimeDisplay');
+      const blockInfoDisplayEl = document.getElementById('blockInfoDisplay');
+      const tickerTrackEl = document.getElementById('tickerTrack');
+      const soundToggleEl = document.getElementById('soundToggle');
+      const droneSpeedSliderEl = document.getElementById('droneSpeedSlider');
+      const droneSpeedValueEl = document.getElementById('droneSpeedValue');
+
+      const START_DATE = new Date('1994-01-05T00:00:00-08:00');
+      const END_DATE = new Date('2026-06-25T23:59:50-07:00');
+      const START_MS = START_DATE.getTime();
+      const END_MS = END_DATE.getTime();
+
+      const BLOCK_SECONDS = 10;
+      const BLOCK_MS = BLOCK_SECONDS * 1000;
+      const CAREER_MS = Math.max(0, END_MS - START_MS);
+      const TIMELINE_TOTAL_BLOCKS = Math.floor(CAREER_MS / BLOCK_MS) + 1;
+      const TIMELINE_MAX_BLOCK_INDEX = TIMELINE_TOTAL_BLOCKS - 1;
+
+      const OLYMPIA_LAT = 47.0379;
+      const OLYMPIA_LON = -122.9007;
+      const PACIFIC_TZ = 'America/Los_Angeles';
+      const ymdFormatter = new Intl.DateTimeFormat('en-US', {
+        timeZone: PACIFIC_TZ,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      });
+
+      const BLOCK_WORLD = 1;
+      const DETAIL_WINDOW = 1400;
+      const SURFACE_DETAIL_LEVELS = 2;
+      const SURFACE_DETAIL_LIMIT = 52000;
+      const LEGACY_EDGE_MAX_SEGMENTS = 70000;
+      const MAX_FALLING_BLOCKS = 320;
+      const MAX_MIST_POINTS = 1100;
+
+      function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
+      function lerp(a, b, t) { return a + (b - a) * t; }
+      function smoothstep(min, max, value) {
+        const x = clamp((value - min) / (max - min), 0, 1);
+        return x * x * (3 - 2 * x);
+      }
+      function lerpAngle(a, b, t) {
+        const twoPi = Math.PI * 2;
+        let delta = (b - a) % twoPi;
+        if (delta > Math.PI) delta -= twoPi;
+        if (delta < -Math.PI) delta += twoPi;
+        return a + delta * t;
+      }
+      function moveToward(current, target, maxDelta) {
+        const d = target - current;
+        if (Math.abs(d) <= maxDelta) return target;
+        return current + Math.sign(d) * maxDelta;
+      }
+      function moveTowardAngle(current, target, maxDelta) {
+        const twoPi = Math.PI * 2;
+        let delta = (target - current) % twoPi;
+        if (delta > Math.PI) delta -= twoPi;
+        if (delta < -Math.PI) delta += twoPi;
+        if (Math.abs(delta) <= maxDelta) return current + delta;
+        return current + Math.sign(delta) * maxDelta;
+      }
+      function hash01(x) {
+        const s = Math.sin(x * 12.9898) * 43758.5453;
+        return s - Math.floor(s);
+      }
+      function mod(a, n) { return ((a % n) + n) % n; }
+
+      function datePartsPacific(ms) {
+        const parts = ymdFormatter.formatToParts(new Date(ms));
+        let y = '0000';
+        let m = '01';
+        let day = '01';
+        for (let i = 0; i < parts.length; i += 1) {
+          const p = parts[i];
+          if (p.type === 'year') y = p.value;
+          else if (p.type === 'month') m = p.value;
+          else if (p.type === 'day') day = p.value;
+        }
+        return { y: y, m: m, d: day };
+      }
+
+      function formatDateYMD(ms) {
+        const dp = datePartsPacific(ms);
+        return dp.y + '-' + dp.m + '-' + dp.d;
+      }
+
+      function formatDateYM(ms) {
+        const dp = datePartsPacific(ms);
+        return dp.y + '-' + dp.m;
+      }
+
+      function formatDateY(ms) {
+        return datePartsPacific(ms).y;
+      }
+
+      function formatDateLong(ms) {
+        return new Date(ms).toLocaleString('en-US', {
+          timeZone: PACIFIC_TZ,
+          year: 'numeric', month: 'short', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit',
+        });
+      }
+
+      function hexToRgb(hex) {
+        return {
+          r: (hex >> 16) & 255,
+          g: (hex >> 8) & 255,
+          b: hex & 255,
+        };
+      }
+
+      function rgbToHex(r, g, b) {
+        return ((r & 255) << 16) | ((g & 255) << 8) | (b & 255);
+      }
+
+      function blendHex(aHex, bHex, t) {
+        const a = hexToRgb(aHex);
+        const b = hexToRgb(bHex);
+        return rgbToHex(
+          Math.round(lerp(a.r, b.r, t)),
+          Math.round(lerp(a.g, b.g, t)),
+          Math.round(lerp(a.b, b.b, t))
+        );
+      }
+
+      function shadeHex(hex, factor) {
+        const c = hexToRgb(hex);
+        return 'rgb(' +
+          Math.round(clamp(c.r * factor, 0, 255)) + ',' +
+          Math.round(clamp(c.g * factor, 0, 255)) + ',' +
+          Math.round(clamp(c.b * factor, 0, 255)) + ')';
+      }
+
+      function rgbaHex(hex, alpha) {
+        const c = hexToRgb(hex);
+        return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + alpha.toFixed(3) + ')';
+      }
+
+      function hslToHex(h, s, l) {
+        const hue = mod(h, 1);
+        const sat = clamp(s, 0, 1);
+        const lig = clamp(l, 0, 1);
+
+        if (sat === 0) {
+          const v = Math.round(lig * 255);
+          return rgbToHex(v, v, v);
+        }
+
+        function hueToRgb(p, q, t) {
+          let tt = t;
+          if (tt < 0) tt += 1;
+          if (tt > 1) tt -= 1;
+          if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+          if (tt < 1 / 2) return q;
+          if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+          return p;
+        }
+
+        const q = lig < 0.5 ? lig * (1 + sat) : lig + sat - lig * sat;
+        const p = 2 * lig - q;
+
+        const r = hueToRgb(p, q, hue + 1 / 3);
+        const g = hueToRgb(p, q, hue);
+        const b = hueToRgb(p, q, hue - 1 / 3);
+
+        return rgbToHex(Math.round(r * 255), Math.round(g * 255), Math.round(b * 255));
+      }
+
+      function calcBaseSizeForBlocks(totalBlocks) {
+        let n = 1;
+        while ((n * (n + 1) * (2 * n + 1)) / 6 < totalBlocks) n += 1;
+        return n;
+      }
+
+      const BASE_SIZE = calcBaseSizeForBlocks(TIMELINE_TOTAL_BLOCKS);
+      const SKIPPED_LAYER_SIDES = new Set([325, 301, 278]);
+      const layerSides = [];
+      for (let side = BASE_SIZE; side >= 1; side -= 1) {
+        if (SKIPPED_LAYER_SIDES.has(side)) continue;
+        layerSides.push(side);
+      }
+      const LEVELS = layerSides.length;
+
+      const cumulativeByLevel = new Uint32Array(LEVELS + 1);
+      for (let y = 0; y < LEVELS; y += 1) {
+        const side = layerSides[y];
+        cumulativeByLevel[y + 1] = cumulativeByLevel[y] + side * side;
+      }
+
+      const TOTAL_BLOCKS = cumulativeByLevel[LEVELS];
+      const MAX_BLOCK_INDEX = TOTAL_BLOCKS - 1;
+
+      function blockIndexToLevel(index) {
+        let lo = 0;
+        let hi = LEVELS - 1;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          const start = cumulativeByLevel[mid];
+          const end = cumulativeByLevel[mid + 1];
+          if (index < start) hi = mid - 1;
+          else if (index >= end) lo = mid + 1;
+          else return mid;
+        }
+        return clamp(lo, 0, LEVELS - 1);
+      }
+
+      const CAREER_TOP_LEVEL = blockIndexToLevel(MAX_BLOCK_INDEX);
+      const CAREER_LEVELS = CAREER_TOP_LEVEL + 1;
+
+      function displayIndexToTimelineIndex(displayIndex) {
+        return clamp(Math.floor(displayIndex), 0, MAX_BLOCK_INDEX);
+      }
+
+      function displayCountToTimelineCount(displayCount) {
+        return clamp(Math.floor(displayCount), 0, TOTAL_BLOCKS);
+      }
+
+      function timelineCountToDisplayCount(timelineCount) {
+        return clamp(Math.floor(timelineCount), 0, TOTAL_BLOCKS);
+      }
+
+      function layerSideForLevel(level) {
+        const idx = clamp(Math.floor(level), 0, LEVELS - 1);
+        return layerSides[idx];
+      }
+
+      function blockIndexToPosition(index) {
+        const level = blockIndexToLevel(index);
+        const side = layerSideForLevel(level);
+        const local = index - cumulativeByLevel[level];
+        const x = local % side;
+        const z = Math.floor(local / side);
+        const half = (side - 1) * 0.5;
+
+        return {
+          x: (x - half) * BLOCK_WORLD,
+          y: (level + 0.5) * BLOCK_WORLD,
+          z: (z - half) * BLOCK_WORLD,
+        };
+      }
+
+      function levelMedianTimestamp(level) {
+        const start = cumulativeByLevel[level];
+        if (start > MAX_BLOCK_INDEX) return END_MS;
+        const end = Math.min(cumulativeByLevel[level + 1] - 1, MAX_BLOCK_INDEX);
+        const median = start + Math.floor((end - start) * 0.5);
+        return blockTimestamp(median);
+      }
+
+      function blockTimestamp(index) {
+        const clampedIndex = clamp(Math.floor(index), 0, MAX_BLOCK_INDEX);
+        return START_MS + clampedIndex * BLOCK_MS;
+      }
+
+      function simMsFromPlacedBlocks(blockCount) {
+        const idx = clamp(Math.floor(blockCount) - 1, 0, MAX_BLOCK_INDEX);
+        return blockTimestamp(idx);
+      }
+
+      class SolarModel {
+        constructor() {
+          this.rad = Math.PI / 180;
+          this.e = this.rad * 23.4397;
+          this.j1970 = 2440588;
+          this.j2000 = 2451545;
+          this.dayMs = 86400000;
+          this.sunDistanceKm = 149598000;
+        }
+
+        toJulian(ms) {
+          return (ms / this.dayMs) - 0.5 + this.j1970;
+        }
+
+        toDays(ms) {
+          return this.toJulian(ms) - this.j2000;
+        }
+
+        rightAscension(l, b) {
+          return Math.atan2(
+            Math.sin(l) * Math.cos(this.e) - Math.tan(b) * Math.sin(this.e),
+            Math.cos(l)
+          );
+        }
+
+        declination(l, b) {
+          return Math.asin(
+            Math.sin(b) * Math.cos(this.e) + Math.cos(b) * Math.sin(this.e) * Math.sin(l)
+          );
+        }
+
+        azimuth(hourAngle, phi, dec) {
+          return Math.atan2(
+            Math.sin(hourAngle),
+            Math.cos(hourAngle) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi)
+          );
+        }
+
+        altitude(hourAngle, phi, dec) {
+          return Math.asin(
+            Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(hourAngle)
+          );
+        }
+
+        siderealTime(days, lw) {
+          return this.rad * (280.16 + 360.9856235 * days) - lw;
+        }
+
+        solarMeanAnomaly(days) {
+          return this.rad * (357.5291 + 0.98560028 * days);
+        }
+
+        eclipticLongitude(M) {
+          const C = this.rad * (
+            1.9148 * Math.sin(M) +
+            0.0200 * Math.sin(2 * M) +
+            0.0003 * Math.sin(3 * M)
+          );
+          const perihelion = this.rad * 102.9372;
+          return M + C + perihelion + Math.PI;
+        }
+
+        sunCoords(days) {
+          const M = this.solarMeanAnomaly(days);
+          const L = this.eclipticLongitude(M);
+          return {
+            ra: this.rightAscension(L, 0),
+            dec: this.declination(L, 0),
+            M: M,
+            L: L,
+          };
+        }
+
+        moonCoords(days) {
+          const L = this.rad * (218.316 + 13.176396 * days);
+          const M = this.rad * (134.963 + 13.064993 * days);
+          const F = this.rad * (93.272 + 13.229350 * days);
+
+          const l = L + this.rad * 6.289 * Math.sin(M);
+          const b = this.rad * 5.128 * Math.sin(F);
+          const dist = 385001 - 20905 * Math.cos(M);
+
+          return {
+            ra: this.rightAscension(l, b),
+            dec: this.declination(l, b),
+            dist: dist,
+          };
+        }
+
+        position(ms, latDeg, lonDeg) {
+          const lw = -lonDeg * this.rad;
+          const phi = latDeg * this.rad;
+          const d = this.toDays(ms);
+          const sun = this.sunCoords(d);
+          const H = this.siderealTime(d, lw) - sun.ra;
+
+          return {
+            altitude: this.altitude(H, phi, sun.dec),
+            azimuth: this.azimuth(H, phi, sun.dec) + Math.PI,
+            decl: sun.dec,
+            ra: sun.ra,
+          };
+        }
+
+        moon(ms, latDeg, lonDeg) {
+          const lw = -lonDeg * this.rad;
+          const phi = latDeg * this.rad;
+          const d = this.toDays(ms);
+
+          const moon = this.moonCoords(d);
+          const H = this.siderealTime(d, lw) - moon.ra;
+          let altitude = this.altitude(H, phi, moon.dec);
+
+          const hCorr = this.rad * 0.017 / Math.tan(
+            altitude + this.rad * 10.26 / (altitude + this.rad * 5.10)
+          );
+          altitude += hCorr;
+
+          const azimuth = this.azimuth(H, phi, moon.dec) + Math.PI;
+
+          const sun = this.sunCoords(d);
+          const phiAngle = Math.acos(clamp(
+            Math.sin(sun.dec) * Math.sin(moon.dec) +
+            Math.cos(sun.dec) * Math.cos(moon.dec) * Math.cos(sun.ra - moon.ra),
+            -1,
+            1
+          ));
+          const inc = Math.atan2(
+            this.sunDistanceKm * Math.sin(phiAngle),
+            moon.dist - this.sunDistanceKm * Math.cos(phiAngle)
+          );
+          const angle = Math.atan2(
+            Math.cos(sun.dec) * Math.sin(sun.ra - moon.ra),
+            Math.sin(sun.dec) * Math.cos(moon.dec) -
+            Math.cos(sun.dec) * Math.sin(moon.dec) * Math.cos(sun.ra - moon.ra)
+          );
+
+          const illum = (1 + Math.cos(inc)) * 0.5;
+          const phase = 0.5 + 0.5 * inc * (angle < 0 ? -1 : 1) / Math.PI;
+
+          return {
+            altitude: altitude,
+            azimuth: azimuth,
+            illum: clamp(illum, 0, 1),
+            phase: mod(phase, 1),
+            angle: angle,
+          };
+        }
+      }
+
+      class WeatherArchive {
+        constructor(solar) {
+          this.solar = solar;
+          this.yearData = new Map();
+          this.loading = new Set();
+          this.failedYears = new Map();
+          this.colorCache = new Map();
+          this.weatherCache = new Map();
+          this.retryDelayMs = 5 * 60 * 1000;
+        }
+
+        ensureYear(year) {
+          if (this.yearData.has(year) || this.loading.has(year)) return;
+          const lastFailedAt = this.failedYears.get(year);
+          if (lastFailedAt != null && Date.now() - lastFailedAt < this.retryDelayMs) return;
+          if (lastFailedAt != null) this.failedYears.delete(year);
+
+          this.loading.add(year);
+          const startDate = year + '-01-01';
+          const endDate = year + '-12-31';
+          const url =
+            'https://archive-api.open-meteo.com/v1/archive'
+            + '?latitude=' + OLYMPIA_LAT
+            + '&longitude=' + OLYMPIA_LON
+            + '&start_date=' + startDate
+            + '&end_date=' + endDate
+            + '&hourly=weather_code,cloud_cover,precipitation,snowfall,temperature_2m,wind_speed_10m'
+            + '&timezone=America%2FLos_Angeles'
+            + '&timeformat=unixtime';
+
+          fetch(url)
+            .then(function (res) {
+              if (!res.ok) throw new Error('weather api failed');
+              return res.json();
+            })
+            .then((json) => {
+              const times = json && json.hourly && json.hourly.time;
+              if (!times || !Array.isArray(times) || times.length === 0) throw new Error('bad payload');
+
+              const m = new Map();
+              for (let i = 0; i < times.length; i += 1) {
+                m.set(times[i] * 1000, {
+                  code: json.hourly.weather_code && json.hourly.weather_code[i] != null ? json.hourly.weather_code[i] : 0,
+                  cloud: json.hourly.cloud_cover && json.hourly.cloud_cover[i] != null ? json.hourly.cloud_cover[i] : 35,
+                  precip: json.hourly.precipitation && json.hourly.precipitation[i] != null ? json.hourly.precipitation[i] : 0,
+                  snow: json.hourly.snowfall && json.hourly.snowfall[i] != null ? json.hourly.snowfall[i] : 0,
+                  temp: json.hourly.temperature_2m && json.hourly.temperature_2m[i] != null ? json.hourly.temperature_2m[i] : 10,
+                  wind: json.hourly.wind_speed_10m && json.hourly.wind_speed_10m[i] != null ? json.hourly.wind_speed_10m[i] : 5,
+                  source: 'archive',
+                });
+              }
+              this.yearData.set(year, m);
+              this.failedYears.delete(year);
+            })
+            .catch(() => {
+              this.failedYears.set(year, Date.now());
+            })
+            .finally(() => {
+              this.loading.delete(year);
+            });
+        }
+
+        pruneOldest(cache, maxSize, targetSize) {
+          if (cache.size <= maxSize) return;
+          const removeCount = Math.max(0, cache.size - targetSize);
+          if (removeCount <= 0) return;
+          const keys = cache.keys();
+          for (let i = 0; i < removeCount; i += 1) {
+            const next = keys.next();
+            if (next.done) break;
+            cache.delete(next.value);
+          }
+        }
+
+        prefetchAround(ms) {
+          const y = new Date(ms).getUTCFullYear();
+          this.ensureYear(y);
+          this.ensureYear(y - 1);
+          this.ensureYear(y + 1);
+        }
+
+        synthetic(ms) {
+          const d = new Date(ms);
+          const day = Math.floor((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 86400000);
+          const season = Math.sin(((day / 365) * Math.PI * 2) - 1.1);
+          const wetBias = 0.52 + 0.34 * Math.cos((day / 365) * Math.PI * 2);
+          const h = (d.getUTCHours() + d.getUTCMinutes() / 60) / 24;
+
+          const rainChance = clamp(wetBias + hash01(day * 1.13) * 0.36 - 0.16, 0, 1);
+          const snowChance = clamp((0.26 - season) * 0.8, 0, 0.85);
+
+          const precip = Math.max(0, (rainChance - 0.44) * 4.5 * hash01(day * 5.2 + h * 17));
+          const snow = Math.max(0, precip * snowChance * (hash01(day * 9.7 + 1.8) > 0.55 ? 1 : 0));
+          const cloud = clamp(38 + rainChance * 54 + hash01(day * 2.7 + h * 31) * 18 - 9, 5, 100);
+
+          let code = 0;
+          if (cloud > 82) code = 3;
+          if (cloud > 92) code = 45;
+          if (precip > 0.1) code = 61;
+          if (precip > 1.3) code = 63;
+          if (precip > 2.6) code = 65;
+          if (snow > 0.1) code = 71;
+          if (snow > 0.6) code = 75;
+          if (precip > 1.2 && hash01(day * 7.7 + h * 53) > 0.82) code = 95;
+
+          return {
+            code,
+            cloud,
+            precip,
+            snow,
+            temp: lerp(2, 21, (season + 1) * 0.5) + (hash01(day * 3.7 + h * 13) - 0.5) * 4,
+            wind: 2 + rainChance * 13 + hash01(day * 11.1 + h * 19) * 6,
+            source: 'synthetic',
+          };
+        }
+
+        getWeather(ms) {
+          const hourKey = Math.floor(ms / 3600000) * 3600000;
+          if (this.weatherCache.has(hourKey)) return this.weatherCache.get(hourKey);
+
+          const year = new Date(ms).getUTCFullYear();
+          this.ensureYear(year);
+
+          let sample = null;
+          const bucket = this.yearData.get(year);
+          if (bucket && bucket.has(hourKey)) {
+            sample = bucket.get(hourKey);
+          }
+
+          if (!sample) sample = this.synthetic(ms);
+
+          const out = {
+            code: sample.code,
+            cloud: sample.cloud,
+            precip: sample.precip,
+            snow: sample.snow,
+            temp: sample.temp,
+            wind: sample.wind,
+            storm: sample.code >= 95,
+            source: sample.source,
+          };
+
+          this.weatherCache.set(hourKey, out);
+          this.pruneOldest(this.weatherCache, 80000, 76000);
+          return out;
+        }
+
+        skyColorHex(ms) {
+          const key = Math.floor(ms / BLOCK_MS);
+          if (this.colorCache.has(key)) return this.colorCache.get(key);
+
+          const weather = this.getWeather(ms);
+          const sun = this.solar.position(ms, OLYMPIA_LAT, OLYMPIA_LON);
+          const moon = this.solar.moon(ms, OLYMPIA_LAT, OLYMPIA_LON);
+
+          const altitude = sun.altitude;
+          const cloud = clamp(weather.cloud / 100, 0, 1);
+          const rain = clamp(weather.precip / 2.8, 0, 1);
+          const snow = clamp(weather.snow / 1.8, 0, 1);
+
+          const night = hslToHex(0.62, 0.56, 0.12);
+          const twilight = hslToHex(0.62, 0.45, 0.35);
+          const dawn = hslToHex(0.07, 0.82, 0.58);
+          const midday = hslToHex(0.57, 0.82, 0.66);
+
+          let base;
+          if (altitude <= -0.26) base = night;
+          else if (altitude <= -0.03) base = blendHex(night, twilight, smoothstep(-0.26, -0.03, altitude));
+          else if (altitude <= 0.16) base = blendHex(twilight, dawn, smoothstep(-0.03, 0.16, altitude));
+          else base = blendHex(dawn, midday, smoothstep(0.16, 0.9, altitude));
+
+          const sunsetGlow = Math.exp(-Math.pow((altitude - 0.03) / 0.12, 2));
+          const warmSuppression = 1 - clamp(cloud * 0.78 + rain * 0.62 + snow * 0.45, 0, 0.95);
+          base = blendHex(base, 0xff8f4b, sunsetGlow * warmSuppression * 0.38);
+
+          base = blendHex(base, 0x9eaac0, cloud * 0.52);
+          if (weather.code === 45 || weather.code === 48) base = blendHex(base, 0x8792a3, 0.5);
+          if (weather.code >= 95) base = blendHex(base, 0x5d6f8d, 0.44);
+          if (snow > 0.05) base = blendHex(base, 0xd8e7ff, snow * 0.31);
+
+          if (altitude < -0.08) {
+            const moonBoost = clamp((moon.illum - 0.15) * 0.55, 0, 0.18);
+            base = blendHex(base, 0x7f9fd5, moonBoost * (1 - cloud * 0.6));
+          }
+
+          const microVar = (hash01(key * 1.79 + sun.azimuth * 0.41) - 0.5) * 0.05;
+          const c = hexToRgb(base);
+          const adj = rgbToHex(
+            clamp(Math.round(c.r + c.r * microVar), 0, 255),
+            clamp(Math.round(c.g + c.g * microVar * 0.9), 0, 255),
+            clamp(Math.round(c.b + c.b * microVar * 1.1), 0, 255)
+          );
+
+          this.colorCache.set(key, adj);
+          this.pruneOldest(this.colorCache, 220000, 210000);
+          return adj;
+        }
+      }
+
+      class AmbientAudio {
+        constructor() {
+          this.ctx = null;
+          this.masterGain = null;
+          this.windGain = null;
+          this.rainGain = null;
+          this.humGain = null;
+          this.holidayGain = null;
+          this.enabled = true;
+          this.defaultMasterGain = 0.34;
+          this.lastThunderAt = 0;
+          this.lastJingleAt = 0;
+        }
+
+        ensureStarted() {
+          if (!this.enabled) return;
+
+          if (this.ctx) {
+            if (this.ctx.state === 'suspended') this.ctx.resume();
+            if (this.masterGain) {
+              this.masterGain.gain.setTargetAtTime(this.defaultMasterGain, this.ctx.currentTime, 0.06);
+            }
+            return;
+          }
+
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+
+          this.ctx = new AudioCtx();
+
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = this.enabled ? this.defaultMasterGain : 0.0001;
+          this.masterGain.connect(this.ctx.destination);
+
+          this.windGain = this.ctx.createGain();
+          this.windGain.gain.value = 0.02;
+          this.windGain.connect(this.masterGain);
+
+          this.rainGain = this.ctx.createGain();
+          this.rainGain.gain.value = 0.0;
+          this.rainGain.connect(this.masterGain);
+
+          this.humGain = this.ctx.createGain();
+          this.humGain.gain.value = 0.04;
+          this.humGain.connect(this.masterGain);
+
+          this.holidayGain = this.ctx.createGain();
+          this.holidayGain.gain.value = 0.0;
+          this.holidayGain.connect(this.masterGain);
+
+          const noiseBuffer = this.ctx.createBuffer(1, this.ctx.sampleRate * 2, this.ctx.sampleRate);
+          const channel = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < channel.length; i += 1) channel[i] = Math.random() * 2 - 1;
+
+          const makeNoiseLoop = (filterType, frequency, q, gainNode) => {
+            const src = this.ctx.createBufferSource();
+            src.buffer = noiseBuffer;
+            src.loop = true;
+
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = filterType;
+            filter.frequency.value = frequency;
+            filter.Q.value = q;
+
+            src.connect(filter);
+            filter.connect(gainNode);
+            src.start();
+          };
+
+          makeNoiseLoop('lowpass', 540, 0.7, this.windGain);
+          makeNoiseLoop('highpass', 3200, 0.6, this.rainGain);
+
+          const hum = this.ctx.createOscillator();
+          hum.type = 'sawtooth';
+          hum.frequency.value = 58;
+          const humFilter = this.ctx.createBiquadFilter();
+          humFilter.type = 'lowpass';
+          humFilter.frequency.value = 180;
+          hum.connect(humFilter);
+          humFilter.connect(this.humGain);
+          hum.start();
+        }
+
+        setEnabled(enabled) {
+          this.enabled = !!enabled;
+          if (!this.ctx || !this.masterGain) return;
+
+          const now = this.ctx.currentTime;
+          if (this.enabled) {
+            if (this.ctx.state === 'suspended') this.ctx.resume();
+            this.masterGain.gain.setTargetAtTime(this.defaultMasterGain, now, 0.06);
+          } else {
+            this.masterGain.gain.setTargetAtTime(0.0001, now, 0.06);
+          }
+        }
+
+        toggleEnabled() {
+          this.setEnabled(!this.enabled);
+          return this.enabled;
+        }
+
+        triggerThunder() {
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+
+          const osc = this.ctx.createOscillator();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(80, now);
+          osc.frequency.exponentialRampToValueAtTime(35, now + 1.3);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(0.22, now + 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.6);
+
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now);
+          osc.stop(now + 1.7);
+        }
+
+        triggerHolidayTone(kind) {
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+
+          const notes = kind === 'christmas'
+            ? [523.25, 659.25, 783.99, 659.25]
+            : kind === 'july4'
+              ? [392.0, 523.25, 659.25]
+              : [440.0, 554.37, 659.25];
+
+          for (let i = 0; i < notes.length; i += 1) {
+            const freq = notes[i];
+            const osc = this.ctx.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + i * 0.18);
+
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(0.0001, now + i * 0.18);
+            gain.gain.exponentialRampToValueAtTime(0.09, now + i * 0.18 + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.18 + 0.23);
+
+            osc.connect(gain);
+            gain.connect(this.holidayGain);
+            osc.start(now + i * 0.18);
+            osc.stop(now + i * 0.18 + 0.25);
+          }
+        }
+
+        update(weatherState, holidayState, nowMs) {
+          if (!this.ctx || !this.enabled) return;
+
+          const now = this.ctx.currentTime;
+          const windNorm = clamp(weatherState.wind / 25, 0, 1);
+          const rainNorm = clamp(weatherState.precip / 2.4, 0, 1);
+
+          this.windGain.gain.setTargetAtTime(0.02 + windNorm * 0.22, now, 0.4);
+          this.rainGain.gain.setTargetAtTime(rainNorm * 0.3, now, 0.25);
+
+          const holidayActive = holidayState.christmas || holidayState.easter || holidayState.arbor || holidayState.july4;
+          this.holidayGain.gain.setTargetAtTime(holidayActive ? 0.12 : 0.0001, now, 0.8);
+
+          if (weatherState.storm && nowMs - this.lastThunderAt > 5000 && Math.random() < 0.05) {
+            this.lastThunderAt = nowMs;
+            this.triggerThunder();
+          }
+
+          if (holidayActive && nowMs - this.lastJingleAt > 22000) {
+            this.lastJingleAt = nowMs;
+            const kind = holidayState.christmas ? 'christmas' : holidayState.july4 ? 'july4' : 'generic';
+            this.triggerHolidayTone(kind);
+          }
+        }
+      }
+
+      const DAY_MS = 24 * 60 * 60 * 1000;
+
+      function easterMonthDay(year) {
+        const a = year % 19;
+        const b = Math.floor(year / 100);
+        const c = year % 100;
+        const d = Math.floor(b / 4);
+        const e = b % 4;
+        const f = Math.floor((b + 8) / 25);
+        const g = Math.floor((b - f + 1) / 3);
+        const h = (19 * a + b - d - g + 15) % 30;
+        const i = Math.floor(c / 4);
+        const k = c % 4;
+        const l = (32 + 2 * e + 2 * i - h - k) % 7;
+        const m = Math.floor((a + 11 * h + 22 * l) / 451);
+        const month = Math.floor((h + l - 7 * m + 114) / 31);
+        const day = ((h + l - 7 * m + 114) % 31) + 1;
+        return { month: month, day: day };
+      }
+
+      function lastFridayOfAprilDay(year) {
+        const d = new Date(Date.UTC(year, 3, 30));
+        while (d.getUTCDay() !== 5) d.setUTCDate(d.getUTCDate() - 1);
+        return d.getUTCDate();
+      }
+
+      function holidayStateForDate(dateOrMs) {
+        const ms = dateOrMs instanceof Date ? dateOrMs.getTime() : Number(dateOrMs);
+        const parts = datePartsPacific(ms);
+        const y = Number(parts.y);
+        const m = Number(parts.m);
+        const day = Number(parts.d);
+        const dayKey = Date.UTC(y, m - 1, day);
+
+        const christmasWindow = (m === 12 && day >= 13) || (m === 1 && day <= 5);
+
+        const easter = easterMonthDay(y);
+        const easterMs = Date.UTC(y, easter.month - 1, easter.day);
+        const easterStart = easterMs - (3 * DAY_MS);
+        const easterEnd = easterMs + (2 * DAY_MS);
+        const easterWindow = dayKey >= easterStart && dayKey <= easterEnd;
+
+        const arborDay = lastFridayOfAprilDay(y);
+        const arborMs = Date.UTC(y, 3, arborDay);
+        const arborStart = arborMs - DAY_MS;
+        const arborEnd = arborMs + DAY_MS;
+        const arborWindow = dayKey >= arborStart && dayKey <= arborEnd;
+
+        const july4Window = m === 7 && day >= 3 && day <= 5;
+
+        return {
+          christmas: christmasWindow,
+          easter: easterWindow,
+          arbor: arborWindow,
+          july4: july4Window,
+        };
+      }
+
+      const SIGNIFICANT_EVENTS = [
+        { date: '1994-01-17', text: 'Northridge earthquake impacts western U.S. response systems.' },
+        { date: '1994-11-08', text: 'Washington elects Republican legislative majorities in a major state shift.' },
+        { date: '1995-04-19', text: 'Oklahoma City bombing changes U.S. domestic security policy.' },
+        { date: '1996-11-05', text: 'Gary Locke elected governor, first Chinese American governor in U.S. history.' },
+        { date: '1999-11-30', text: 'Seattle WTO protests become a defining global trade-era event in Washington.' },
+        { date: '2001-02-28', text: 'Nisqually earthquake shakes Olympia and Puget Sound region.' },
+        { date: '2001-09-11', text: '9/11 attacks reshape U.S. and global policy priorities.' },
+        { date: '2004-11-02', text: 'Washington governor race heads to historic recount and legal battle.' },
+        { date: '2010-03-23', text: 'Affordable Care Act signed, changing U.S. healthcare landscape.' },
+        { date: '2012-11-06', text: 'Washington voters approve same-sex marriage and recreational cannabis.' },
+        { date: '2014-03-22', text: "Oso landslide kills 43, one of Washington's deadliest natural disasters." },
+        { date: '2020-01-21', text: 'First confirmed U.S. COVID-19 case identified in Washington state.' },
+        { date: '2020-03-23', text: 'Washington stay-home order begins during first pandemic wave.' },
+        { date: '2021-06-28', text: 'Historic Pacific Northwest heat dome stresses Olympia region systems.' },
+        { date: '2022-02-24', text: 'Russia invades Ukraine, shifting global security and energy priorities.' },
+        { date: '2024-01-10', text: 'Washington legislative session opens with housing and public safety focus.' },
+        { date: '2025-01-13', text: 'Washington 2025 session convenes amid budget and climate implementation debates.' },
+        { date: '2026-01-12', text: 'Washington 2026 legislative session opens ahead of the retirement finish line.' },
+        { date: '2026-06-25', text: 'Retirement target date reached: pyramid build completes at the summit.' },
+      ].map(function (evt) {
+        return {
+          date: evt.date,
+          text: evt.text,
+          ms: new Date(evt.date + 'T12:00:00Z').getTime(),
+        };
+      });
+
+      function startOfWeek(ms) {
+        const d = new Date(ms);
+        const day = d.getUTCDay();
+        const diff = (day + 6) % 7;
+        d.setUTCDate(d.getUTCDate() - diff);
+        d.setUTCHours(0, 0, 0, 0);
+        return d.getTime();
+      }
+
+      let lastTickerWeek = null;
+      function updateNewsTicker(simMs) {
+        const week = startOfWeek(simMs);
+        if (week === lastTickerWeek) return;
+        lastTickerWeek = week;
+
+        const windowStart = week;
+        const windowEnd = week + 7 * 86400000;
+        const matches = SIGNIFICANT_EVENTS.filter(function (evt) {
+          return evt.ms >= windowStart && evt.ms < windowEnd;
+        });
+
+        let lines;
+        if (matches.length > 0) {
+          lines = matches.map(function (evt) {
+            return evt.date + ' :: ' + evt.text;
+          });
+        } else {
+          const nearest = SIGNIFICANT_EVENTS
+            .slice()
+            .sort(function (a, b) {
+              return Math.abs(a.ms - simMs) - Math.abs(b.ms - simMs);
+            })
+            .slice(0, 2)
+            .map(function (evt) {
+              return evt.date + ' :: ' + evt.text;
+            });
+          lines = ['Week of ' + formatDateYMD(simMs) + ' :: No pinned event in local archive.'].concat(nearest);
+        }
+
+        const joined = ' ' + lines.join('   *   ') + '   *   ';
+        tickerTrackEl.textContent = joined.repeat(4);
+        tickerTrackEl.style.animation = 'none';
+        void tickerTrackEl.offsetWidth;
+        tickerTrackEl.style.animation = 'ticker 48s linear infinite';
+      }
+
+      function metricPrecision(unitSeconds) {
+        return clamp(Math.ceil(Math.log10(unitSeconds / BLOCK_SECONDS)), 1, 8);
+      }
+
+      const numberFormatterCache = new Map();
+      function formatFixedCommas(value, decimals) {
+        const key = String(decimals);
+        let formatter = numberFormatterCache.get(key);
+        if (!formatter) {
+          formatter = new Intl.NumberFormat('en-US', {
+            minimumFractionDigits: decimals,
+            maximumFractionDigits: decimals,
+            useGrouping: true,
+          });
+          numberFormatterCache.set(key, formatter);
+        }
+        return formatter.format(value);
+      }
+
+      const SEC_YEAR = 365.2425 * 86400;
+      const SEC_MONTH = (365.2425 / 12) * 86400;
+      const SEC_WEEK = 7 * 86400;
+      const SEC_DAY = 86400;
+      const SEC_HOUR = 3600;
+      const SEC_MIN = 60;
+
+      function formatDurationMetrics(seconds, percentage, percentageLabel) {
+        const years = seconds / SEC_YEAR;
+        const months = seconds / SEC_MONTH;
+        const weeks = seconds / SEC_WEEK;
+        const days = seconds / SEC_DAY;
+        const hours = seconds / SEC_HOUR;
+        const workdayHours = seconds / (SEC_DAY / 8);
+        const minutes = seconds / SEC_MIN;
+
+        const yearDp = metricPrecision(SEC_YEAR);
+        const monthDp = metricPrecision(SEC_MONTH);
+        const weekDp = metricPrecision(SEC_WEEK);
+        const dayDp = metricPrecision(SEC_DAY);
+        const hourDp = metricPrecision(SEC_HOUR);
+        const workHourDp = metricPrecision(SEC_DAY / 8);
+        const minDp = metricPrecision(SEC_MIN);
+        const secDp = metricPrecision(1);
+
+        return [
+          'Years: ' + formatFixedCommas(years, yearDp)
+            + '   |   Months: ' + formatFixedCommas(months, monthDp)
+            + '   |   Weeks: ' + formatFixedCommas(weeks, weekDp),
+          'Days: ' + formatFixedCommas(days, dayDp)
+            + '   |   Hours: ' + formatFixedCommas(hours, hourDp)
+            + '   |   Workday Hours: ' + formatFixedCommas(workdayHours, workHourDp),
+          'Minutes: ' + formatFixedCommas(minutes, minDp)
+            + '   |   Seconds: ' + formatFixedCommas(seconds, secDp)
+            + '   |   ' + percentageLabel + ': ' + formatFixedCommas(percentage, 6) + '%',
+        ].join('\n');
+      }
+
+      function getTargetBlocksFromNow(nowMs) {
+        const clampedNow = clamp(nowMs, START_MS, END_MS);
+        const timelineBlocks = clamp(
+          Math.floor((clampedNow - START_MS) / BLOCK_MS) + 1,
+          0,
+          TIMELINE_TOTAL_BLOCKS
+        );
+        return timelineCountToDisplayCount(timelineBlocks);
+      }
+
+      function axisPointForLevel(level) {
+        const side = layerSideForLevel(level);
+        const half = (side - 1) * 0.5;
+        return {
+          x: (half + 1.5) * BLOCK_WORLD,
+          y: (level + 0.5) * BLOCK_WORLD,
+          z: (-half - 1.5) * BLOCK_WORLD,
+        };
+      }
+
+      const camera = {
+        x: BASE_SIZE * 1.2,
+        y: BASE_SIZE * 0.6,
+        z: BASE_SIZE * 1.35,
+        yaw: Math.PI * 1.2,
+        pitch: -0.38,
+        fov: 62 * Math.PI / 180,
+      };
+
+      const movement = {
+        forward: false, backward: false,
+        left: false, right: false,
+        rise: false, fall: false,
+        sprint: false,
+      };
+
+      const velocity = { x: 0, y: 0, z: 0 };
+      let pointerLocked = false;
+      let lastUserInputAt = performance.now();
+      let autoPilotTime = 0;
+      let autoDroneSpeedMultiplier = 1;
+      let realtimeSmoothMode = false;
+      let autoPilotDtSmooth = 1 / 60;
+      const autoFocus = { x: 0, y: 0, z: 0, initialized: false };
+      const AUTO_RESUME_MS = 60000;
+      const AUTO_STEP_MIN_MS = 8500;
+      const AUTO_STEP_MAX_MS = 12000;
+      let autoStepNextAt = 0;
+      let staticLayerDirty = true;
+      let staticLayerCamKey = '';
+      let staticLayerDetailRevision = -1;
+
+      function markUserInput() {
+        lastUserInputAt = performance.now();
+      }
+
+      function hasManualInput() {
+        return (
+          movement.forward ||
+          movement.backward ||
+          movement.left ||
+          movement.right ||
+          movement.rise ||
+          movement.fall
+        );
+      }
+
+      function isManualControlActive(nowPerf) {
+        if (!pointerLocked) return false;
+        if (hasManualInput()) return true;
+        return (nowPerf - lastUserInputAt) < AUTO_RESUME_MS;
+      }
+
+      function lockPointer() {
+        if (canvas.requestPointerLock) canvas.requestPointerLock();
+      }
+
+      document.addEventListener('pointerlockchange', function () {
+        pointerLocked = document.pointerLockElement === canvas;
+        if (pointerLocked) {
+          markUserInput();
+          audioEngine.ensureStarted();
+        }
+      });
+
+      canvas.addEventListener('click', function () {
+        if (!pointerLocked) lockPointer();
+      });
+
+      document.addEventListener('mousemove', function (e) {
+        if (!pointerLocked) return;
+        markUserInput();
+        camera.yaw -= e.movementX * 0.0022;
+        camera.pitch -= e.movementY * 0.0018;
+        camera.pitch = clamp(camera.pitch, -1.38, 1.3);
+      });
+
+      document.addEventListener('keydown', function (e) {
+        markUserInput();
+        if (e.code === 'KeyW') movement.forward = true;
+        if (e.code === 'KeyS') movement.backward = true;
+        if (e.code === 'KeyA') movement.left = true;
+        if (e.code === 'KeyD') movement.right = true;
+        if (e.code === 'KeyR') movement.rise = true;
+        if (e.code === 'KeyF') movement.fall = true;
+        if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') movement.sprint = true;
+      });
+
+      document.addEventListener('keyup', function (e) {
+        markUserInput();
+        if (e.code === 'KeyW') movement.forward = false;
+        if (e.code === 'KeyS') movement.backward = false;
+        if (e.code === 'KeyA') movement.left = false;
+        if (e.code === 'KeyD') movement.right = false;
+        if (e.code === 'KeyR') movement.rise = false;
+        if (e.code === 'KeyF') movement.fall = false;
+        if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') movement.sprint = false;
+      });
+
+      function resize() {
+        canvas.width = Math.max(1, Math.floor(window.innerWidth * Math.min(window.devicePixelRatio || 1, 2)));
+        canvas.height = Math.max(1, Math.floor(window.innerHeight * Math.min(window.devicePixelRatio || 1, 2)));
+        canvas.style.width = window.innerWidth + 'px';
+        canvas.style.height = window.innerHeight + 'px';
+        staticCanvas.width = canvas.width;
+        staticCanvas.height = canvas.height;
+        staticLayerDirty = true;
+      }
+
+      window.addEventListener('resize', resize);
+      resize();
+
+      function updateMovement(dt) {
+        const nowPerf = performance.now();
+        if (!isManualControlActive(nowPerf)) {
+          velocity.x *= Math.exp(-dt * 5);
+          velocity.y *= Math.exp(-dt * 5);
+          velocity.z *= Math.exp(-dt * 5);
+          return;
+        }
+
+        const accel = (movement.sprint ? 130 : 70) * dt;
+        const dirX = -Math.sin(camera.yaw);
+        const dirZ = Math.cos(camera.yaw);
+        const rightX = Math.cos(camera.yaw);
+        const rightZ = Math.sin(camera.yaw);
+
+        if (movement.forward) {
+          velocity.x += dirX * accel;
+          velocity.z += dirZ * accel;
+        }
+        if (movement.backward) {
+          velocity.x -= dirX * accel;
+          velocity.z -= dirZ * accel;
+        }
+        if (movement.left) {
+          velocity.x -= rightX * accel;
+          velocity.z -= rightZ * accel;
+        }
+        if (movement.right) {
+          velocity.x += rightX * accel;
+          velocity.z += rightZ * accel;
+        }
+        if (movement.rise) velocity.y += accel;
+        if (movement.fall) velocity.y -= accel;
+
+        const damp = Math.exp(-dt * 4.2);
+        velocity.x *= damp;
+        velocity.y *= damp;
+        velocity.z *= damp;
+
+        camera.x += velocity.x * dt * 22;
+        camera.y += velocity.y * dt * 22;
+        camera.z += velocity.z * dt * 22;
+        camera.y = Math.max(3, camera.y);
+      }
+
+      function topBuiltFocusPoint() {
+        const idx = clamp(Math.max(placedBlocks - 1, 0), 0, MAX_BLOCK_INDEX);
+        const level = blockIndexToLevel(idx);
+        const side = layerSideForLevel(level);
+        const levelStart = cumulativeByLevel[level];
+        const builtInLevel = clamp(idx - levelStart + 1, 1, side * side);
+        const fillRatio = builtInLevel / (side * side);
+
+        return {
+          x: 0,
+          y: (level + 0.76 + fillRatio * 0.2) * BLOCK_WORLD,
+          z: 0,
+        };
+      }
+
+      function updateAutoPilot(dt) {
+        const nowPerf = performance.now();
+        if (isManualControlActive(nowPerf)) {
+          autoStepNextAt = 0;
+          return;
+        }
+
+        autoPilotDtSmooth = lerp(autoPilotDtSmooth, dt, realtimeSmoothMode ? 0.05 : 0.14);
+        const dtAuto = clamp(autoPilotDtSmooth, 1 / 240, 0.045);
+        const realtimeTimeScale = realtimeSmoothMode ? 0.18 : 1;
+        autoPilotTime += dtAuto * autoDroneSpeedMultiplier * realtimeTimeScale;
+        const rawFocus = topBuiltFocusPoint();
+        if (!autoFocus.initialized) {
+          autoFocus.x = rawFocus.x;
+          autoFocus.y = rawFocus.y;
+          autoFocus.z = rawFocus.z;
+          autoFocus.initialized = true;
+        } else {
+          const focusRate = realtimeSmoothMode ? 0.36 : 0.9;
+          const focusBlend = 1 - Math.exp(-dtAuto * focusRate);
+          autoFocus.x = lerp(autoFocus.x, rawFocus.x, focusBlend);
+          autoFocus.y = lerp(autoFocus.y, rawFocus.y, focusBlend);
+          autoFocus.z = lerp(autoFocus.z, rawFocus.z, focusBlend);
+        }
+
+        const focus = autoFocus;
+        const t = autoPilotTime;
+        const cycleDuration = realtimeSmoothMode ? 320 : 165;
+        const cycle = (t / cycleDuration) % 1;
+        const wideOut = smoothstep(0.56, 0.72, cycle);
+        const wideIn = 1 - smoothstep(0.87, 0.98, cycle);
+        const wideTour = clamp(wideOut * wideIn, 0, 1);
+
+        const orbitSpeed = realtimeSmoothMode ? 0.0011 : 0.0018;
+        const angle = t * orbitSpeed * Math.PI * 2;
+
+        const nearRadius = lerp(BASE_SIZE * 0.26, BASE_SIZE * 0.42, (Math.sin(t * 0.006) + 1) * 0.5);
+        const farRadius = BASE_SIZE * (1.18 + 0.22 * Math.sin(t * 0.0018 + 1.6));
+        const radius = lerp(nearRadius, farRadius, wideTour);
+
+        const xSkew = lerp(1.04 + 0.04 * Math.sin(t * 0.004 + 1.2), 1.0, wideTour);
+        const zSkew = lerp(0.92 + 0.04 * Math.cos(t * 0.0045 + 0.4), 1.0, wideTour);
+        const focusX = lerp(focus.x, 0, wideTour * 0.96);
+        const focusY = lerp(focus.y, BASE_SIZE * 0.42, wideTour * 0.9);
+        const focusZ = lerp(focus.z, 0, wideTour * 0.96);
+
+        const tx = focusX + Math.cos(angle) * radius * xSkew;
+        const tz = focusZ + Math.sin(angle) * radius * zSkew;
+        const nearY = focusY + BASE_SIZE * (0.13 + 0.014 * Math.sin(t * 0.006 + 0.7));
+        const farY = BASE_SIZE * (0.84 + 0.07 * Math.sin(t * 0.0022 + 0.25));
+        const ty = lerp(nearY, farY, wideTour);
+
+        const lookFocusX = lerp(focusX, 0, wideTour * 0.55);
+        const lookFocusY = lerp(focusY, BASE_SIZE * 0.4, wideTour * 0.55);
+        const lookFocusZ = lerp(focusZ, 0, wideTour * 0.55);
+        const lookX = lookFocusX - tx;
+        const lookY = lookFocusY - ty;
+        const lookZ = lookFocusZ - tz;
+        const horiz = Math.sqrt(lookX * lookX + lookZ * lookZ);
+        const targetYaw = Math.atan2(-lookX, lookZ);
+        const targetPitch = clamp(Math.atan2(-lookY, Math.max(0.0001, horiz)), -1.25, 1.15);
+
+        if (autoStepNextAt <= 0 || nowPerf >= autoStepNextAt) {
+          camera.x = tx;
+          camera.y = ty;
+          camera.z = tz;
+          camera.yaw = targetYaw;
+          camera.pitch = targetPitch;
+          staticLayerDirty = true;
+          autoStepNextAt = nowPerf + lerp(AUTO_STEP_MIN_MS, AUTO_STEP_MAX_MS, Math.random());
+        }
+      }
+
+      function worldToCamera(wx, wy, wz) {
+        const dx = wx - camera.x;
+        const dy = wy - camera.y;
+        const dz = wz - camera.z;
+
+        const cosY = Math.cos(-camera.yaw);
+        const sinY = Math.sin(-camera.yaw);
+        const x1 = dx * cosY - dz * sinY;
+        const z1 = dx * sinY + dz * cosY;
+
+        const cosP = Math.cos(-camera.pitch);
+        const sinP = Math.sin(-camera.pitch);
+        const y2 = dy * cosP - z1 * sinP;
+        const z2 = dy * sinP + z1 * cosP;
+
+        return { x: x1, y: y2, z: z2 };
+      }
+
+      function projectPoint(wx, wy, wz) {
+        const cam = worldToCamera(wx, wy, wz);
+        const x1 = cam.x;
+        const y2 = cam.y;
+        const z2 = cam.z;
+
+        if (z2 <= 0.08) return null;
+
+        const h = canvas.height;
+        const w = canvas.width;
+        const focal = (h * 0.5) / Math.tan(camera.fov * 0.5);
+        const sx = w * 0.5 + (x1 * focal / z2);
+        const sy = h * 0.5 - (y2 * focal / z2);
+
+        return { x: sx, y: sy, z: z2, scale: focal / z2, cx: x1, cy: y2 };
+      }
+
+      function drawPolygon(points, fillStyle, strokeStyle, lineWidth) {
+        if (points.length < 3) return;
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, points[0].y);
+        for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i].x, points[i].y);
+        ctx.closePath();
+        if (fillStyle) {
+          ctx.fillStyle = fillStyle;
+          ctx.fill();
+        }
+        if (strokeStyle) {
+          ctx.strokeStyle = strokeStyle;
+          ctx.lineWidth = lineWidth || 1;
+          ctx.stroke();
+        }
+      }
+
+      const CUBE_VERTS = [
+        [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+        [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1],
+      ];
+
+      const FACE_INDICES = {
+        top: [3, 2, 6, 7],
+        bottom: [0, 1, 5, 4],
+        left: [0, 4, 7, 3],
+        right: [1, 5, 6, 2],
+        front: [4, 5, 6, 7],
+        back: [0, 1, 2, 3],
+      };
+
+      function drawCuboid(item, alphaScale) {
+        const hx = item.sx * 0.5;
+        const hy = item.sy * 0.5;
+        const hz = item.sz * 0.5;
+
+        const verts = [];
+        for (let i = 0; i < 8; i += 1) {
+          const v = CUBE_VERTS[i];
+          const px = item.x + v[0] * hx;
+          const py = item.y + v[1] * hy;
+          const pz = item.z + v[2] * hz;
+          const p = projectPoint(px, py, pz);
+          if (!p) return;
+          verts.push(p);
+        }
+
+        const faces = [];
+        const topFace = camera.y >= item.y ? 'top' : 'bottom';
+        const sideX = camera.x >= item.x ? 'right' : 'left';
+        const sideZ = camera.z >= item.z ? 'front' : 'back';
+
+        faces.push({ key: topFace, color: item.top });
+        if (!item.omitSides) {
+          faces.push({ key: sideX, color: item.sideA });
+          faces.push({ key: sideZ, color: item.sideB });
+        }
+
+        for (let i = 0; i < faces.length; i += 1) {
+          const f = faces[i];
+          const ids = FACE_INDICES[f.key];
+          let depth = 0;
+          for (let j = 0; j < ids.length; j += 1) depth += verts[ids[j]].z;
+          f.depth = depth / ids.length;
+        }
+
+        faces.sort(function (a, b) { return b.depth - a.depth; });
+
+        for (let i = 0; i < faces.length; i += 1) {
+          const f = faces[i];
+          const ids = FACE_INDICES[f.key];
+          const poly = [verts[ids[0]], verts[ids[1]], verts[ids[2]], verts[ids[3]]];
+          drawPolygon(poly, f.color, 'rgba(95,210,255,' + (0.10 * alphaScale).toFixed(3) + ')', 1);
+        }
+      }
+
+      function drawBillboardSprite(wx, wy, wz, size, color, alpha) {
+        const p = projectPoint(wx, wy, wz);
+        if (!p) return;
+        const radius = size * p.scale;
+        if (radius < 0.3) return;
+
+        const g = ctx.createRadialGradient(p.x, p.y, radius * 0.1, p.x, p.y, radius);
+        g.addColorStop(0, rgbaHex(color, alpha));
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function drawLine3D(a, b, stroke, width) {
+        const pa = projectPoint(a.x, a.y, a.z);
+        const pb = projectPoint(b.x, b.y, b.z);
+        if (!pa || !pb) return;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = width || 1;
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+        ctx.stroke();
+      }
+
+      function drawText3D(text, wpos, style, sizePx, align, minPx, maxPx) {
+        const p = projectPoint(wpos.x, wpos.y, wpos.z);
+        if (!p) return;
+        const px = clamp(sizePx * p.scale * 0.02, minPx != null ? minPx : 11, maxPx != null ? maxPx : 44);
+
+        ctx.font = '700 ' + px.toFixed(1) + 'px "Eurostile Extended", "Bank Gothic", "Trebuchet MS", sans-serif';
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = 'rgba(95, 222, 255, 0.24)';
+        ctx.fillStyle = style;
+        ctx.textAlign = align || 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, p.x, p.y);
+        ctx.shadowBlur = 0;
+      }
+
+      const solar = new SolarModel();
+      const weatherArchive = new WeatherArchive(solar);
+      const audioEngine = new AmbientAudio();
+
+      function refreshSoundToggle() {
+        const on = audioEngine.enabled;
+        soundToggleEl.textContent = on ? 'Sound: On' : 'Sound: Off';
+        soundToggleEl.classList.toggle('muted', !on);
+      }
+
+      soundToggleEl.addEventListener('click', function (e) {
+        e.stopPropagation();
+        markUserInput();
+        const enabled = audioEngine.toggleEnabled();
+        if (enabled) audioEngine.ensureStarted();
+        refreshSoundToggle();
+      });
+      refreshSoundToggle();
+
+      function refreshDroneSpeedDisplay() {
+        droneSpeedValueEl.textContent = autoDroneSpeedMultiplier.toFixed(2) + 'x';
+      }
+
+      droneSpeedSliderEl.addEventListener('input', function (e) {
+        autoDroneSpeedMultiplier = clamp(Number(e.target.value), 0.2, 3.0);
+        refreshDroneSpeedDisplay();
+      });
+      refreshDroneSpeedDisplay();
+
+      let placedBlocks = 0;
+      let simBlocksFloat = 0;
+      let detailNeedsRebuild = true;
+      let detailRebuildAt = 0;
+
+      const detailBlocks = [];
+      const legacyChunks = [];
+      const legacyEdgeChunks = [];
+      const fallingBlocks = [];
+      const landingBuffer = [];
+      let detailRevision = 0;
+      let legacyEdgeCamSignX = 0;
+      let legacyEdgeCamSignZ = 0;
+
+      const mist = [];
+      for (let i = 0; i < MAX_MIST_POINTS; i += 1) {
+        mist.push({
+          x: (Math.random() * 2 - 1) * BASE_SIZE * 0.5,
+          y: Math.random() * LEVELS,
+          z: (Math.random() * 2 - 1) * BASE_SIZE * 0.5,
+          v: 0.06 + Math.random() * 0.2,
+        });
+      }
+
+      const rain = [];
+      const snow = [];
+      for (let i = 0; i < 900; i += 1) {
+        rain.push({
+          x: (Math.random() * 2 - 1) * BASE_SIZE * 1.5,
+          y: Math.random() * BASE_SIZE * 1.4,
+          z: (Math.random() * 2 - 1) * BASE_SIZE * 1.5,
+          v: 15 + Math.random() * 35,
+        });
+      }
+      for (let i = 0; i < 650; i += 1) {
+        snow.push({
+          x: (Math.random() * 2 - 1) * BASE_SIZE * 1.5,
+          y: Math.random() * BASE_SIZE * 1.4,
+          z: (Math.random() * 2 - 1) * BASE_SIZE * 1.5,
+          vx: (Math.random() * 2 - 1) * 1.1,
+          v: 5 + Math.random() * 8,
+        });
+      }
+
+      let liveWeatherState = null;
+      let liveWeatherFetchMs = 0;
+      let liveWeatherPending = false;
+      const LIVE_WEATHER_REFRESH_MS = 10 * 60 * 1000;
+
+      function refreshLiveWeather(nowMs) {
+        if (liveWeatherPending) return;
+        if (nowMs - liveWeatherFetchMs < LIVE_WEATHER_REFRESH_MS) return;
+
+        liveWeatherPending = true;
+        liveWeatherFetchMs = nowMs;
+
+        const url =
+          'https://api.open-meteo.com/v1/forecast'
+          + '?latitude=' + OLYMPIA_LAT
+          + '&longitude=' + OLYMPIA_LON
+          + '&current=weather_code,cloud_cover,precipitation,snowfall,temperature_2m,wind_speed_10m'
+          + '&timezone=America%2FLos_Angeles';
+
+        fetch(url)
+          .then(function (res) {
+            if (!res.ok) throw new Error('live weather fetch failed');
+            return res.json();
+          })
+          .then(function (json) {
+            const cur = json && json.current ? json.current : null;
+            if (!cur) throw new Error('missing current weather');
+            liveWeatherState = {
+              code: cur.weather_code != null ? cur.weather_code : 0,
+              cloud: cur.cloud_cover != null ? cur.cloud_cover : 35,
+              precip: cur.precipitation != null ? cur.precipitation : 0,
+              snow: cur.snowfall != null ? cur.snowfall : 0,
+              temp: cur.temperature_2m != null ? cur.temperature_2m : 10,
+              wind: cur.wind_speed_10m != null ? cur.wind_speed_10m : 5,
+              source: 'live',
+              storm: (cur.weather_code != null ? cur.weather_code : 0) >= 95,
+            };
+          })
+          .catch(function () {
+            liveWeatherState = null;
+          })
+          .finally(function () {
+            liveWeatherPending = false;
+          });
+      }
+
+      function ambientWeatherForNow(nowMs) {
+        refreshLiveWeather(nowMs);
+        if (liveWeatherState) return liveWeatherState;
+        return weatherArchive.getWeather(nowMs);
+      }
+
+      const STAR_CATALOG = [
+        { name: 'Sirius', raH: 6.752, decD: -16.72, mag: -1.46 },
+        { name: 'Canopus', raH: 6.399, decD: -52.70, mag: -0.74 },
+        { name: 'Arcturus', raH: 14.261, decD: 19.18, mag: -0.05 },
+        { name: 'Vega', raH: 18.615, decD: 38.78, mag: 0.03 },
+        { name: 'Capella', raH: 5.279, decD: 45.99, mag: 0.08 },
+        { name: 'Rigel', raH: 5.243, decD: -8.20, mag: 0.18 },
+        { name: 'Procyon', raH: 7.655, decD: 5.22, mag: 0.38 },
+        { name: 'Achernar', raH: 1.628, decD: -57.24, mag: 0.46 },
+        { name: 'Betelgeuse', raH: 5.919, decD: 7.41, mag: 0.50 },
+        { name: 'Hadar', raH: 14.063, decD: -60.37, mag: 0.61 },
+        { name: 'Altair', raH: 19.846, decD: 8.87, mag: 0.76 },
+        { name: 'Acrux', raH: 12.444, decD: -63.10, mag: 0.77 },
+        { name: 'Aldebaran', raH: 4.598, decD: 16.51, mag: 0.85 },
+        { name: 'Spica', raH: 13.420, decD: -11.16, mag: 0.97 },
+        { name: 'Antares', raH: 16.490, decD: -26.43, mag: 1.06 },
+        { name: 'Pollux', raH: 7.756, decD: 28.03, mag: 1.14 },
+        { name: 'Fomalhaut', raH: 22.961, decD: -29.62, mag: 1.16 },
+        { name: 'Deneb', raH: 20.691, decD: 45.28, mag: 1.25 },
+        { name: 'Regulus', raH: 10.139, decD: 11.97, mag: 1.35 },
+        { name: 'Adhara', raH: 6.977, decD: -28.97, mag: 1.50 },
+        { name: 'Castor', raH: 7.576, decD: 31.89, mag: 1.58 },
+        { name: 'Gacrux', raH: 12.519, decD: -57.11, mag: 1.63 },
+        { name: 'Bellatrix', raH: 5.418, decD: 6.35, mag: 1.64 },
+        { name: 'Elnath', raH: 5.438, decD: 28.61, mag: 1.65 },
+        { name: 'Miaplacidus', raH: 9.220, decD: -69.72, mag: 1.67 },
+        { name: 'Alnilam', raH: 5.603, decD: -1.20, mag: 1.69 },
+        { name: 'Alnair', raH: 22.138, decD: -46.96, mag: 1.74 },
+        { name: 'Alioth', raH: 12.900, decD: 55.96, mag: 1.76 },
+        { name: 'Dubhe', raH: 11.062, decD: 61.75, mag: 1.79 },
+        { name: 'Mirfak', raH: 3.405, decD: 49.86, mag: 1.79 },
+        { name: 'Alpheratz', raH: 0.139, decD: 29.09, mag: 2.07 },
+        { name: 'Hamal', raH: 2.119, decD: 23.46, mag: 2.00 },
+        { name: 'Alphecca', raH: 15.579, decD: 26.71, mag: 2.22 },
+        { name: 'Kochab', raH: 14.845, decD: 74.15, mag: 2.07 },
+        { name: 'Schedar', raH: 0.675, decD: 56.54, mag: 2.24 },
+      ].map(function (s, i) {
+        return {
+          name: s.name,
+          ra: s.raH * 15 * Math.PI / 180,
+          dec: s.decD * Math.PI / 180,
+          mag: s.mag,
+          twinkle: i * 0.37 + 1.1,
+        };
+      });
+
+      const FILLER_STARS = [];
+      for (let i = 0; i < 220; i += 1) {
+        const ra = hash01(i * 4.13 + 0.7) * Math.PI * 2;
+        const u = hash01(i * 8.37 + 0.2) * 2 - 1;
+        const dec = Math.asin(clamp(u, -1, 1));
+        const mag = 2.6 + hash01(i * 10.71 + 0.4) * 2.6;
+        FILLER_STARS.push({
+          ra: ra,
+          dec: dec,
+          mag: mag,
+          twinkle: i * 0.23 + 0.8,
+        });
+      }
+
+      const cloudPuffs = [];
+      for (let i = 0; i < 96; i += 1) {
+        cloudPuffs.push({
+          az: hash01(i * 0.91 + 3.1) * Math.PI * 2,
+          alt: 0.06 + hash01(i * 1.37 + 2.4) * 0.72,
+          size: 0.7 + hash01(i * 1.91 + 0.8) * 1.9,
+          density: 0.4 + hash01(i * 2.29 + 7.2) * 0.9,
+          drift: hash01(i * 2.73 + 5.4) * Math.PI * 2,
+        });
+      }
+
+      const fireworks = [];
+
+      function makeColorStyles(hex) {
+        return {
+          top: shadeHex(hex, 1.00),
+          sideA: shadeHex(hex, 0.83),
+          sideB: shadeHex(hex, 0.69),
+          glow: rgbaHex(hex, 0.16),
+        };
+      }
+
+      function spawnFallingBlock(index, realTimeMode) {
+        if (fallingBlocks.length >= MAX_FALLING_BLOCKS) return;
+        const pos = blockIndexToPosition(index);
+        const realtime = !!realTimeMode;
+        const spawnY = realtime
+          ? BASE_SIZE + 36 + Math.random() * 34
+          : BASE_SIZE + 50 + Math.random() * 120;
+        const drift = (Math.random() - 0.5) * (realtime ? 4.2 : 8);
+        const baseX = pos.x + drift;
+        const baseZ = pos.z + drift;
+        const fallDistance = Math.max(1, spawnY - pos.y);
+        const nominalSpeed = realtime ? (6 + Math.random() * 2) : (34 + Math.random() * 20);
+        const fallDuration = realtime
+          ? clamp(fallDistance / nominalSpeed, 18, 30)
+          : clamp(fallDistance / nominalSpeed, 1.2, 5.2);
+        const spawnPerf = performance.now();
+
+        const hex = weatherArchive.skyColorHex(blockTimestamp(index));
+        const styles = makeColorStyles(hex);
+
+        fallingBlocks.push({
+          targetIndex: index,
+          x: baseX,
+          y: spawnY,
+          z: baseZ,
+          baseX: baseX,
+          baseZ: baseZ,
+          targetX: pos.x,
+          targetZ: pos.z,
+          targetY: pos.y,
+          spawnY: spawnY,
+          spawnPerf: spawnPerf,
+          fallDuration: fallDuration,
+          swayPhase: Math.random() * Math.PI * 2,
+          swayFreq: realtime ? (0.26 + Math.random() * 0.24) : (0.65 + Math.random() * 0.85),
+          swayAmp: realtime ? (0.06 + Math.random() * 0.12) : (0.28 + Math.random() * 0.42),
+          sx: 0.94,
+          sy: 0.94,
+          sz: 0.94,
+          top: styles.top,
+          sideA: styles.sideA,
+          sideB: styles.sideB,
+          glow: styles.glow,
+        });
+      }
+
+      function rebuildRenderCaches() {
+        detailBlocks.length = 0;
+        legacyChunks.length = 0;
+        legacyEdgeChunks.length = 0;
+        landingBuffer.length = 0;
+
+        const detailEnd = placedBlocks;
+        const topPlacedIdx = clamp(Math.max(detailEnd - 1, 0), 0, MAX_BLOCK_INDEX);
+        const topPlacedLevel = blockIndexToLevel(topPlacedIdx);
+        const edgeCamSignX = camera.x >= 0 ? 1 : -1;
+        const edgeCamSignZ = camera.z >= 0 ? 1 : -1;
+        legacyEdgeCamSignX = edgeCamSignX;
+        legacyEdgeCamSignZ = edgeCamSignZ;
+        const focal = (canvas.height * 0.5) / Math.tan(camera.fov * 0.5);
+        const surfaceStartLevel = Math.max(0, topPlacedLevel - (SURFACE_DETAIL_LEVELS - 1));
+        const surfaceStart = cumulativeByLevel[surfaceStartLevel];
+        const surfaceLimitedStart = Math.max(surfaceStart, detailEnd - SURFACE_DETAIL_LIMIT);
+        const detailStart = Math.max(0, Math.min(detailEnd - DETAIL_WINDOW, surfaceLimitedStart));
+        const fallingTargets = new Set();
+        for (let i = 0; i < fallingBlocks.length; i += 1) {
+          fallingTargets.add(fallingBlocks[i].targetIndex);
+        }
+
+        for (let idx = detailStart; idx < detailEnd; idx += 1) {
+          if (fallingTargets.has(idx)) continue;
+          const p = blockIndexToPosition(idx);
+          const hex = weatherArchive.skyColorHex(blockTimestamp(idx));
+          const styles = makeColorStyles(hex);
+
+          detailBlocks.push({
+            x: p.x,
+            y: p.y,
+            z: p.z,
+            sx: 0.94,
+            sy: 0.94,
+            sz: 0.94,
+            top: styles.top,
+            sideA: styles.sideA,
+            sideB: styles.sideB,
+            glow: styles.glow,
+          });
+        }
+
+        const oldCap = detailStart;
+        let fullLegacyLevels = 0;
+        while (fullLegacyLevels < LEVELS && cumulativeByLevel[fullLegacyLevels + 1] <= oldCap) {
+          fullLegacyLevels += 1;
+        }
+        let processedFullLegacyLevels = 0;
+
+        for (let level = 0; level < LEVELS; level += 1) {
+          const side = layerSideForLevel(level);
+          const levelStart = cumulativeByLevel[level];
+          const builtInLevel = clamp(oldCap - levelStart, 0, side * side);
+          if (builtInLevel <= 0) continue;
+
+          const levelColor = weatherArchive.skyColorHex(levelMedianTimestamp(level));
+          const levelStyles = makeColorStyles(levelColor);
+
+          if (builtInLevel >= side * side) {
+            let edgeGenerated = false;
+            const levelsLeft = Math.max(1, fullLegacyLevels - processedFullLegacyLevels);
+            const remainingEdgeBudget = Math.max(0, LEGACY_EDGE_MAX_SEGMENTS - legacyEdgeChunks.length);
+            const levelEdgeBudget = Math.max(8, Math.floor(remainingEdgeBudget / levelsLeft));
+
+            if (levelEdgeBudget > 0 && legacyEdgeChunks.length < LEGACY_EDGE_MAX_SEGMENTS) {
+              const camLevel = worldToCamera(0, (level + 0.5) * BLOCK_WORLD, 0);
+              if (camLevel.z > 0.08) {
+                const pxPerBlock = focal / camLevel.z;
+                let stride = Math.max(1, Math.ceil((side * 2) / levelEdgeBudget));
+                if (pxPerBlock < 0.35) stride = Math.max(stride, 2);
+                if (pxPerBlock < 0.20) stride = Math.max(stride, 3);
+                if (pxPerBlock < 0.12) stride = Math.max(stride, 5);
+
+                const half = (side - 1) * 0.5;
+                const edgeX = edgeCamSignX > 0 ? side - 1 : 0;
+                const edgeZ = edgeCamSignZ > 0 ? side - 1 : 0;
+                const edgeXOffset = edgeCamSignX * 0.03;
+                const edgeZOffset = edgeCamSignZ * 0.03;
+
+                for (let row = 0; row < side && legacyEdgeChunks.length < LEGACY_EDGE_MAX_SEGMENTS; row += stride) {
+                  const segLen = Math.min(stride, side - row);
+                  const sampleRow = row + Math.floor(segLen * 0.5);
+                  const idx = levelStart + sampleRow * side + edgeX;
+                  const hex = weatherArchive.skyColorHex(blockTimestamp(idx));
+                  const styles = makeColorStyles(hex);
+
+                  legacyEdgeChunks.push({
+                    x: (edgeX - half) + edgeXOffset,
+                    y: (level + 0.5),
+                    z: (row + (segLen - 1) * 0.5 - half),
+                    sx: 1,
+                    sy: 1,
+                    sz: segLen,
+                    top: styles.top,
+                    sideA: styles.sideA,
+                    sideB: styles.sideB,
+                    glow: styles.glow,
+                  });
+                  edgeGenerated = true;
+                }
+
+                for (let col = 0; col < side && legacyEdgeChunks.length < LEGACY_EDGE_MAX_SEGMENTS; col += stride) {
+                  const segLen = Math.min(stride, side - col);
+                  const sampleCol = col + Math.floor(segLen * 0.5);
+                  if (sampleCol === edgeX) continue;
+                  const idx = levelStart + edgeZ * side + sampleCol;
+                  const hex = weatherArchive.skyColorHex(blockTimestamp(idx));
+                  const styles = makeColorStyles(hex);
+
+                  legacyEdgeChunks.push({
+                    x: (col + (segLen - 1) * 0.5 - half),
+                    y: (level + 0.5),
+                    z: (edgeZ - half) + edgeZOffset,
+                    sx: segLen,
+                    sy: 1,
+                    sz: 1,
+                    top: styles.top,
+                    sideA: styles.sideA,
+                    sideB: styles.sideB,
+                    glow: styles.glow,
+                  });
+                  edgeGenerated = true;
+                }
+              }
+            }
+            legacyChunks.push({
+              x: 0,
+              y: (level + 0.5),
+              z: 0,
+              sx: side,
+              sy: 1,
+              sz: side,
+              top: levelStyles.top,
+              sideA: levelStyles.sideA,
+              sideB: levelStyles.sideB,
+              glow: levelStyles.glow,
+              omitSides: edgeGenerated,
+            });
+            processedFullLegacyLevels += 1;
+            continue;
+          }
+
+          const fullRows = Math.floor(builtInLevel / side);
+          const rem = builtInLevel % side;
+          const half = (side - 1) * 0.5;
+
+          for (let row = 0; row < fullRows; row += 1) {
+            const rowIdx = levelStart + row * side + Math.floor(side * 0.5);
+            const rowColor = weatherArchive.skyColorHex(blockTimestamp(rowIdx));
+            const rowStyles = makeColorStyles(rowColor);
+
+            legacyChunks.push({
+              x: 0,
+              y: (level + 0.5),
+              z: (row - half),
+              sx: side,
+              sy: 1,
+              sz: 1,
+              top: rowStyles.top,
+              sideA: rowStyles.sideA,
+              sideB: rowStyles.sideB,
+              glow: rowStyles.glow,
+            });
+          }
+
+          if (rem > 0) {
+            const rowStart = levelStart + fullRows * side;
+            const remColor = weatherArchive.skyColorHex(blockTimestamp(rowStart + Math.floor(rem * 0.5)));
+            const remStyles = makeColorStyles(remColor);
+
+            legacyChunks.push({
+              x: (-half + (rem - 1) * 0.5),
+              y: (level + 0.5),
+              z: (fullRows - half),
+              sx: rem,
+              sy: 1,
+              sz: 1,
+              top: remStyles.top,
+              sideA: remStyles.sideA,
+              sideB: remStyles.sideB,
+              glow: remStyles.glow,
+            });
+          }
+        }
+        detailRevision += 1;
+        staticLayerDirty = true;
+      }
+
+      function advancePlacedBlocks(targetPlaced, realTimeMode) {
+        if (targetPlaced <= placedBlocks) return;
+
+        const delta = targetPlaced - placedBlocks;
+        if (delta <= 64) {
+          for (let idx = placedBlocks; idx < targetPlaced; idx += 1) {
+            spawnFallingBlock(idx, realTimeMode && delta <= 2);
+          }
+        } else {
+          const visualSpawnCount = clamp(Math.floor(delta * 0.002), 10, 100);
+          const tailStart = Math.max(placedBlocks, targetPlaced - visualSpawnCount);
+          for (let idx = tailStart; idx < targetPlaced; idx += 1) {
+            spawnFallingBlock(idx, false);
+          }
+        }
+
+        placedBlocks = targetPlaced;
+        detailNeedsRebuild = true;
+
+        const now = performance.now();
+        if (now - detailRebuildAt > 380) {
+          rebuildRenderCaches();
+          detailNeedsRebuild = false;
+          detailRebuildAt = now;
+        }
+      }
+
+      function updateFalling(nowPerf) {
+        const beforeCount = fallingBlocks.length;
+        let write = 0;
+        let landedAny = false;
+        for (let i = 0; i < fallingBlocks.length; i += 1) {
+          const b = fallingBlocks[i];
+          const elapsedSec = Math.max(0, (nowPerf - b.spawnPerf) / 1000);
+          const progress = clamp(elapsedSec / b.fallDuration, 0, 1);
+          const fallCurve = 1 - Math.pow(1 - progress, 2.25);
+          b.y = lerp(b.spawnY, b.targetY, fallCurve);
+
+          const settle = 1 - smoothstep(0.82, 1.0, progress);
+          const wobblePhase = b.swayPhase + elapsedSec * b.swayFreq;
+          b.x = lerp(b.targetX, b.baseX, settle) + Math.sin(wobblePhase) * b.swayAmp * settle * 0.13;
+          b.z = lerp(b.targetZ, b.baseZ, settle) + Math.cos(wobblePhase * 0.91) * b.swayAmp * settle * 0.13;
+
+          if (progress >= 1) {
+            if (landingBuffer.length < 5000) {
+              landingBuffer.push({
+                x: b.targetX,
+                y: b.targetY,
+                z: b.targetZ,
+                sx: b.sx,
+                sy: b.sy,
+                sz: b.sz,
+                top: b.top,
+                sideA: b.sideA,
+                sideB: b.sideB,
+                glow: b.glow,
+              });
+            }
+            landedAny = true;
+            continue;
+          }
+          fallingBlocks[write] = b;
+          write += 1;
+        }
+        fallingBlocks.length = write;
+        if (write !== beforeCount || landedAny) detailNeedsRebuild = true;
+      }
+
+      function updateMist(dt) {
+        const currentLevel = blockIndexToLevel(Math.max(0, placedBlocks - 1));
+        const top = CAREER_LEVELS + 8;
+
+        for (let i = 0; i < mist.length; i += 1) {
+          const m = mist[i];
+          m.y += m.v * dt * 18;
+          m.x += Math.sin((performance.now() * 0.0002) + i * 0.7) * dt * 0.6;
+          m.z += Math.cos((performance.now() * 0.00019) + i * 0.9) * dt * 0.6;
+
+          if (m.y < currentLevel + 1 || m.y > top) {
+            const level = currentLevel + Math.random() * Math.max(1, (CAREER_LEVELS - currentLevel));
+            const side = layerSideForLevel(level);
+            const half = side * 0.5;
+            m.x = (Math.random() * 2 - 1) * half;
+            m.y = level;
+            m.z = (Math.random() * 2 - 1) * half;
+          }
+        }
+      }
+
+      function skyScreenFromAzAlt(azimuth, altitude) {
+        return {
+          x: canvas.width * (0.5 + Math.sin(azimuth) * Math.cos(altitude) * 0.46),
+          y: canvas.height * (0.78 - Math.sin(altitude) * 0.84),
+        };
+      }
+
+      function drawStarField(ms, sunAltitude, cloudFrac) {
+        const darkness = clamp(smoothstep(-0.02, -0.30, sunAltitude), 0, 1);
+        const cloudDamp = 1 - clamp(cloudFrac * 0.88, 0, 0.88);
+        const visibility = darkness * cloudDamp;
+        if (visibility <= 0.01) return;
+
+        const d = solar.toDays(ms);
+        const lw = -OLYMPIA_LON * solar.rad;
+        const phi = OLYMPIA_LAT * solar.rad;
+
+        function drawStar(star, strong) {
+          const H = solar.siderealTime(d, lw) - star.ra;
+          const alt = solar.altitude(H, phi, star.dec);
+          if (alt <= 0) return;
+
+          const az = solar.azimuth(H, phi, star.dec) + Math.PI;
+          const p = skyScreenFromAzAlt(az, alt);
+          const twinkle = 0.82 + 0.18 * Math.sin(ms * 0.0011 + star.twinkle * 5.1);
+          const magNorm = clamp((2.8 - star.mag) / 4.0, 0.18, 1);
+          const alpha = clamp((strong ? 1 : 0.65) * visibility * magNorm * twinkle, 0.03, 0.95);
+          const r = clamp((strong ? 2.1 : 1.5) + (2.4 - star.mag) * (strong ? 0.32 : 0.18), 0.7, 3.1);
+
+          const g = ctx.createRadialGradient(p.x, p.y, r * 0.2, p.x, p.y, r * 2.5);
+          g.addColorStop(0, 'rgba(225,236,255,' + alpha.toFixed(3) + ')');
+          g.addColorStop(1, 'rgba(130,160,220,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r * 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        for (let i = 0; i < FILLER_STARS.length; i += 1) drawStar(FILLER_STARS[i], false);
+        for (let i = 0; i < STAR_CATALOG.length; i += 1) drawStar(STAR_CATALOG[i], true);
+      }
+
+      function drawCloudDeck(ms, weather, daylight) {
+        const cloudFrac = clamp(weather.cloud / 100, 0, 1);
+        if (cloudFrac < 0.08) return;
+
+        const wind = clamp(weather.wind / 22, 0, 2.2);
+        const rainFrac = clamp(weather.precip / 2.5, 0, 1);
+        const snowFrac = clamp(weather.snow / 1.8, 0, 1);
+
+        const baseLight = lerp(58, 192, daylight);
+        const gray = Math.round(baseLight * (1 - rainFrac * 0.26 - snowFrac * 0.12));
+
+        for (let i = 0; i < cloudPuffs.length; i += 1) {
+          const puff = cloudPuffs[i];
+          const presence = hash01(i * 3.17 + Math.floor(ms / 3600000) * 0.37);
+          if (presence > cloudFrac * 1.16) continue;
+
+          const drift = (ms * 0.000004 * (0.45 + wind) + puff.drift) % (Math.PI * 2);
+          const az = puff.az + drift * 0.34;
+          const alt = puff.alt + 0.05 * Math.sin(drift * 0.6 + i * 0.29);
+          if (alt < -0.08) continue;
+
+          const p = skyScreenFromAzAlt(az, alt);
+          const r = canvas.height * (0.022 + puff.size * 0.04);
+          const alpha = clamp((0.08 + 0.34 * cloudFrac) * puff.density, 0.04, 0.42);
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.scale(1.8, 1.0);
+          const g = ctx.createRadialGradient(0, 0, r * 0.25, 0, 0, r);
+          g.addColorStop(0, 'rgba(' + gray + ',' + gray + ',' + (gray + 8) + ',' + alpha.toFixed(3) + ')');
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function skyHexFromAtmosphere(ms, weather, sun, moon) {
+        const altitude = sun.altitude;
+        const cloud = clamp(weather.cloud / 100, 0, 1);
+        const rain = clamp(weather.precip / 2.4, 0, 1);
+        const snowFrac = clamp(weather.snow / 1.7, 0, 1);
+
+        const night = hslToHex(0.63, 0.52, 0.06);
+        const twilight = hslToHex(0.61, 0.44, 0.22);
+        const dawn = hslToHex(0.08, 0.78, 0.53);
+        const midday = hslToHex(0.57, 0.86, 0.66);
+
+        let base;
+        if (altitude <= -0.30) base = night;
+        else if (altitude <= -0.06) base = blendHex(night, twilight, smoothstep(-0.30, -0.06, altitude));
+        else if (altitude <= 0.14) base = blendHex(twilight, dawn, smoothstep(-0.06, 0.14, altitude));
+        else base = blendHex(dawn, midday, smoothstep(0.14, 0.9, altitude));
+
+        const sunsetGlow = Math.exp(-Math.pow((altitude - 0.02) / 0.11, 2));
+        const warmSuppression = 1 - clamp(cloud * 0.88 + rain * 0.82 + snowFrac * 0.55, 0, 0.98);
+        base = blendHex(base, 0xff9250, sunsetGlow * warmSuppression * 0.34);
+
+        const overcastWeight = clamp(cloud * 0.66 + rain * 0.24, 0, 0.86);
+        base = blendHex(base, 0x96a3b6, overcastWeight);
+        if (weather.code === 45 || weather.code === 48) base = blendHex(base, 0x6d7a8c, 0.45);
+        if (rain > 0.15) base = blendHex(base, 0x73859f, rain * 0.42);
+        if (weather.code >= 95) base = blendHex(base, 0x4f5f79, 0.50);
+        if (snowFrac > 0.05) base = blendHex(base, 0xd6e5ff, snowFrac * 0.28);
+
+        if (altitude < -0.10) {
+          const moonBoost = clamp((moon.illum - 0.2) * 0.5, 0, 0.16);
+          base = blendHex(base, 0x6d87bb, moonBoost * (1 - cloud * 0.78));
+        }
+
+        if (altitude < -0.20) {
+          const deepDark = clamp(0.12 + cloud * 0.24 + rain * 0.2, 0.08, 0.4);
+          base = blendHex(base, 0x020409, deepDark);
+        }
+
+        const minuteKey = Math.floor(ms / 60000);
+        const microVar = (hash01(minuteKey * 1.79 + sun.azimuth * 0.41) - 0.5) * 0.03;
+        const c = hexToRgb(base);
+        return rgbToHex(
+          clamp(Math.round(c.r + c.r * microVar), 0, 255),
+          clamp(Math.round(c.g + c.g * microVar * 0.9), 0, 255),
+          clamp(Math.round(c.b + c.b * microVar * 1.1), 0, 255)
+        );
+      }
+
+      function drawSky(simMs, weather) {
+        const sun = solar.position(simMs, OLYMPIA_LAT, OLYMPIA_LON);
+        const moon = solar.moon(simMs, OLYMPIA_LAT, OLYMPIA_LON);
+
+        const skyHex = skyHexFromAtmosphere(simMs, weather, sun, moon);
+        const daylight = clamp(smoothstep(-0.12, 0.3, sun.altitude), 0, 1);
+        const cloudFrac = clamp(weather.cloud / 100, 0, 1);
+        const nightMix = 1 - daylight;
+        const upper = blendHex(skyHex, 0x010208, clamp(0.34 + nightMix * 0.62 + cloudFrac * 0.2, 0.24, 0.96));
+        const lower = blendHex(skyHex, 0x040b16, clamp(0.24 + nightMix * 0.54 + cloudFrac * 0.16, 0.18, 0.9));
+
+        const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        g.addColorStop(0, rgbaHex(upper, 1));
+        g.addColorStop(1, rgbaHex(lower, 1));
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        drawStarField(simMs, sun.altitude, cloudFrac);
+
+        const cloudDim = 1 - clamp(cloudFrac * 0.66, 0, 0.66);
+        const sunP = skyScreenFromAzAlt(sun.azimuth, sun.altitude);
+        const sunX = sunP.x;
+        const sunY = sunP.y;
+        const sunR = clamp(canvas.height * 0.04, 18, 80);
+
+        if (sun.altitude > -0.16) {
+          const sg = ctx.createRadialGradient(sunX, sunY, sunR * 0.1, sunX, sunY, sunR * 3.4);
+          sg.addColorStop(0, 'rgba(255,238,170,' + (0.75 * daylight * cloudDim).toFixed(3) + ')');
+          sg.addColorStop(1, 'rgba(255,200,120,0)');
+          ctx.fillStyle = sg;
+          ctx.beginPath();
+          ctx.arc(sunX, sunY, sunR * 3.4, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = 'rgba(255,234,176,' + clamp(daylight * cloudDim, 0.2, 0.95).toFixed(3) + ')';
+          ctx.beginPath();
+          ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const moonP = skyScreenFromAzAlt(moon.azimuth, moon.altitude);
+        const moonX = moonP.x;
+        const moonY = moonP.y;
+        const moonR = clamp(canvas.height * 0.025, 12, 42);
+
+        if (moon.altitude > -0.24) {
+          const mg = ctx.createRadialGradient(moonX, moonY, moonR * 0.2, moonX, moonY, moonR * 2.8);
+          mg.addColorStop(0, 'rgba(173,199,255,' + clamp(0.8 * moon.illum, 0.25, 0.8).toFixed(3) + ')');
+          mg.addColorStop(1, 'rgba(100,140,220,0)');
+          ctx.fillStyle = mg;
+          ctx.beginPath();
+          ctx.arc(moonX, moonY, moonR * 2.8, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = 'rgba(182,206,255,' + clamp(0.2 + moon.illum * 0.7, 0.2, 0.95).toFixed(3) + ')';
+          ctx.beginPath();
+          ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
+          ctx.fill();
+
+          const waxing = moon.phase < 0.5;
+          const phaseSep = moonR * 2 * clamp(moon.illum, 0, 1);
+          const shadowOffset = (waxing ? -1 : 1) * phaseSep;
+
+          ctx.save();
+          ctx.translate(moonX, moonY);
+          ctx.rotate((moon.angle || 0) + Math.PI * 0.5);
+          ctx.beginPath();
+          ctx.arc(0, 0, moonR, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.fillStyle = 'rgba(8,14,28,' + clamp(0.75 + (1 - moon.illum) * 0.22, 0.75, 0.98).toFixed(3) + ')';
+          ctx.beginPath();
+          ctx.arc(shadowOffset, 0, moonR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        drawCloudDeck(simMs, weather, daylight);
+      }
+
+      function drawGroundGrid() {
+        const step = 8;
+        const limit = Math.floor(BASE_SIZE * 1.55 / step) * step;
+
+        for (let x = -limit; x <= limit; x += step) {
+          drawLine3D(
+            { x: x, y: 0, z: -limit },
+            { x: x, y: 0, z: limit },
+            'rgba(36,100,176,0.16)',
+            1
+          );
+        }
+
+        for (let z = -limit; z <= limit; z += step) {
+          drawLine3D(
+            { x: -limit, y: 0, z: z },
+            { x: limit, y: 0, z: z },
+            'rgba(36,100,176,0.16)',
+            1
+          );
+        }
+      }
+
+      function drawGhostUnbuilt() {
+        const currentLevel = blockIndexToLevel(Math.max(0, placedBlocks - 1));
+        const remainingLevels = Math.max(1, CAREER_LEVELS - currentLevel);
+        const shimmer = (Math.sin(performance.now() * 0.0024) + 1) * 0.5;
+
+        for (let level = currentLevel; level < CAREER_LEVELS; level += 1) {
+          if (level % 2 !== 0 && level > currentLevel + 16) continue;
+
+          const side = layerSideForLevel(level);
+          const half = (side - 1) * 0.5 + 0.48;
+          const y = (level + 1);
+
+          const rel = (level - currentLevel) / remainingLevels;
+          const alpha = clamp(0.05 + rel * 0.22 + shimmer * 0.07, 0.05, 0.42);
+
+          const p1 = projectPoint(-half, y, -half);
+          const p2 = projectPoint(half, y, -half);
+          const p3 = projectPoint(half, y, half);
+          const p4 = projectPoint(-half, y, half);
+
+          if (!p1 || !p2 || !p3 || !p4) continue;
+
+          ctx.strokeStyle = 'rgba(85,221,255,' + alpha.toFixed(3) + ')';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.lineTo(p3.x, p3.y);
+          ctx.lineTo(p4.x, p4.y);
+          ctx.closePath();
+          ctx.stroke();
+        }
+
+        const mistAlpha = clamp(0.07 + (CAREER_LEVELS - currentLevel) / CAREER_LEVELS * 0.25 + shimmer * 0.08, 0.06, 0.38);
+        for (let i = 0; i < mist.length; i += 1) {
+          const m = mist[i];
+          if (m.y < currentLevel) continue;
+          drawBillboardSprite(m.x, m.y, m.z, 0.9, 0x70f5ff, mistAlpha * 0.45);
+        }
+      }
+
+      function drawWeatherParticles(dt, weatherState) {
+        const rainIntensity = clamp(weatherState.precip / 2.4, 0, 1);
+        const snowIntensity = clamp(weatherState.snow / 1.6, 0, 1);
+        const wind = weatherState.wind;
+
+        for (let i = 0; i < rain.length; i += 1) {
+          const r = rain[i];
+          r.y -= r.v * dt * (0.8 + rainIntensity * 1.7);
+          r.x += Math.sin(performance.now() * 0.001 + i) * dt * wind * 0.4;
+
+          if (r.y < 0) r.y = BASE_SIZE * (0.8 + Math.random() * 0.8);
+
+          if (Math.random() < rainIntensity * 0.7) {
+            const p = projectPoint(r.x, r.y, r.z);
+            if (p) {
+              const len = clamp(p.scale * 0.9, 2, 12);
+              ctx.strokeStyle = 'rgba(155,200,255,' + (0.10 + rainIntensity * 0.55).toFixed(3) + ')';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(p.x, p.y);
+              ctx.lineTo(p.x + wind * 0.2, p.y + len);
+              ctx.stroke();
+            }
+          }
+        }
+
+        for (let i = 0; i < snow.length; i += 1) {
+          const s = snow[i];
+          s.y -= s.v * dt * (0.6 + snowIntensity * 1.3);
+          s.x += s.vx * dt * (4 + wind * 0.5);
+          s.z += Math.sin((performance.now() * 0.0006) + i) * dt * 0.35;
+
+          if (s.y < 0) {
+            s.y = BASE_SIZE * (0.8 + Math.random() * 0.8);
+            s.x = (Math.random() * 2 - 1) * BASE_SIZE * 1.5;
+            s.z = (Math.random() * 2 - 1) * BASE_SIZE * 1.5;
+          }
+
+          if (Math.random() < snowIntensity * 0.95) {
+            drawBillboardSprite(s.x, s.y, s.z, 0.34, 0xf2f8ff, 0.24 + snowIntensity * 0.56);
+          }
+        }
+      }
+
+      function axisLabelText(ms, mode) {
+        if (mode === 'year') return formatDateY(ms);
+        if (mode === 'year-month') return formatDateYM(ms);
+        return formatDateYMD(ms);
+      }
+
+      function drawAxisLabels() {
+        const dist = Math.sqrt(camera.x * camera.x + camera.y * camera.y + camera.z * camera.z);
+        let mode = 'year-month-day';
+        let step = 9;
+        let size = 78;
+        let minPx = 14;
+        let maxPx = 42;
+        let alpha = 0.90;
+
+        if (dist > BASE_SIZE * 1.7) {
+          mode = 'year';
+          step = 56;
+          size = 172;
+          minPx = 19;
+          maxPx = 48;
+          alpha = 0.80;
+        } else if (dist > BASE_SIZE * 0.96) {
+          mode = 'year-month';
+          step = 23;
+          size = 118;
+          minPx = 16;
+          maxPx = 44;
+          alpha = 0.84;
+        }
+
+        const farNorm = clamp(dist / (BASE_SIZE * 2.3), 0, 1);
+        const offset = lerp(5.8, 10.8, farNorm);
+        const lineAlpha = lerp(0.60, 0.40, farNorm);
+        let lastLabel = '';
+
+        for (let level = 0; level < CAREER_LEVELS; level += step) {
+          const ts = levelMedianTimestamp(level);
+          const label = axisLabelText(ts, mode);
+          if (label === lastLabel) continue;
+          lastLabel = label;
+
+          const p = axisPointForLevel(level);
+          drawText3D(
+            label,
+            { x: p.x + offset, y: p.y, z: p.z - offset * 0.96 },
+            'rgba(185,236,255,' + alpha.toFixed(3) + ')',
+            size,
+            'left',
+            minPx,
+            maxPx
+          );
+        }
+
+        const topCareerLevel = CAREER_LEVELS - 1;
+        const topPoint = axisPointForLevel(topCareerLevel);
+        drawText3D(
+          axisLabelText(END_MS, mode),
+          { x: topPoint.x + offset, y: topPoint.y, z: topPoint.z - offset * 0.96 },
+          'rgba(201,246,255,' + clamp(alpha + 0.08, 0, 0.98).toFixed(3) + ')',
+          size,
+          'left',
+          minPx,
+          maxPx
+        );
+
+        for (let level = 0; level < CAREER_LEVELS - step; level += step) {
+          const a = axisPointForLevel(level);
+          const b = axisPointForLevel(Math.min(CAREER_LEVELS - 1, level + step));
+          drawLine3D(
+            { x: a.x, y: a.y, z: a.z },
+            { x: b.x, y: b.y, z: b.z },
+            'rgba(125,228,255,' + lineAlpha.toFixed(3) + ')',
+            1.2
+          );
+        }
+      }
+
+      function updateHolidayScene(simMs, dt) {
+        const state = holidayStateForDate(simMs);
+        const t = performance.now() * 0.001;
+
+        if (state.christmas) {
+          const r = BASE_SIZE * 0.92;
+          const x = Math.cos(t * 0.34) * r;
+          const y = BASE_SIZE * 0.72 + Math.sin(t * 0.9) * 5;
+          const z = Math.sin(t * 0.26) * r;
+          drawBillboardSprite(x, y, z, 3.2, 0xcc2c35, 0.95);
+          drawBillboardSprite(x + 1.8, y + 1.3, z, 1.7, 0xf5f4f0, 0.9);
+          for (let i = 0; i < 3; i += 1) {
+            drawBillboardSprite(x - 3.6 - i * 2, y - 0.2 + (i % 2) * 0.2, z, 0.9, 0xa77849, 0.9);
+          }
+        }
+
+        if (state.easter) {
+          const bx = BASE_SIZE * 0.34 + Math.sin(t * 0.65) * 9;
+          const bz = BASE_SIZE * 0.1 + Math.cos(t * 0.57) * 7;
+          const by = 1.1 + Math.abs(Math.sin(t * 1.8)) * 1.7;
+          drawBillboardSprite(bx, by, bz, 1.6, 0xececec, 0.92);
+          drawBillboardSprite(bx - 0.5, by + 1.4, bz, 0.5, 0xf4f4f4, 0.92);
+          drawBillboardSprite(bx + 0.5, by + 1.4, bz, 0.5, 0xf4f4f4, 0.92);
+
+          for (let i = 0; i < 16; i += 1) {
+            const a = (i / 16) * Math.PI * 2;
+            const ex = bx + Math.cos(a) * 4.6;
+            const ez = bz + Math.sin(a) * 4.6;
+            const egg = hslToHex((i * 0.12) % 1, 0.65, 0.58);
+            drawBillboardSprite(ex, 0.2, ez, 0.34, egg, 0.9);
+          }
+        }
+
+        if (state.arbor) {
+          for (let i = 0; i < 20; i += 1) {
+            const angle = (i / 20) * Math.PI * 2;
+            const radius = BASE_SIZE * 0.84 + (i % 3) * 2.2;
+            const x = Math.cos(angle) * radius;
+            const z = Math.sin(angle) * radius;
+            const grow = 0.8 + 0.25 * Math.sin(t * 0.6 + i * 0.2);
+            drawBillboardSprite(x, 1.2 * grow, z, 1.1, 0x6f4c2b, 0.82);
+            drawBillboardSprite(x, 2.9 * grow, z, 2.2, 0x5bd26b, 0.82);
+          }
+        }
+
+        if (state.july4) {
+          const sun = solar.position(simMs, OLYMPIA_LAT, OLYMPIA_LON);
+          if (sun.altitude < -0.02 && Math.random() < dt * 0.9) {
+            const origin = {
+              x: (Math.random() * 2 - 1) * BASE_SIZE,
+              y: BASE_SIZE * 0.55 + Math.random() * BASE_SIZE * 0.33,
+              z: (Math.random() * 2 - 1) * BASE_SIZE,
+            };
+
+            const count = 52;
+            const color = hslToHex(Math.random(), 0.9, 0.64);
+            const particles = [];
+            for (let i = 0; i < count; i += 1) {
+              const theta = Math.random() * Math.PI * 2;
+              const phi = Math.acos(Math.random() * 2 - 1);
+              const speed = 7 + Math.random() * 15;
+              particles.push({
+                x: origin.x,
+                y: origin.y,
+                z: origin.z,
+                vx: Math.sin(phi) * Math.cos(theta) * speed,
+                vy: Math.cos(phi) * speed,
+                vz: Math.sin(phi) * Math.sin(theta) * speed,
+              });
+            }
+            fireworks.push({ particles: particles, color: color, age: 0, life: 1.8 });
+          }
+        }
+
+        for (let i = fireworks.length - 1; i >= 0; i -= 1) {
+          const fw = fireworks[i];
+          fw.age += dt;
+          const fade = clamp(1 - fw.age / fw.life, 0, 1);
+
+          for (let j = 0; j < fw.particles.length; j += 1) {
+            const p = fw.particles[j];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.z += p.vz * dt;
+            p.vy -= 7.8 * dt;
+            drawBillboardSprite(p.x, p.y, p.z, 0.45, fw.color, fade);
+          }
+
+          if (fw.age >= fw.life) fireworks.splice(i, 1);
+        }
+
+        return state;
+      }
+
+      function updateHud(simMs) {
+        const elapsedSec = clamp((simMs - START_MS) / 1000, 0, CAREER_MS / 1000);
+        const totalSec = CAREER_MS / 1000;
+        const remainingSec = clamp(totalSec - elapsedSec, 0, totalSec);
+        const pct = (elapsedSec / totalSec) * 100;
+
+        elapsedMetricsEl.textContent = formatDurationMetrics(elapsedSec, pct, 'Percent Elapsed');
+        remainingMetricsEl.textContent = formatDurationMetrics(remainingSec, 100 - pct, 'Percent Remaining');
+      }
+
+      function moonPhaseName(phase) {
+        const p = mod(phase, 1);
+        if (p < 0.03 || p > 0.97) return 'New';
+        if (p < 0.22) return 'Waxing Crescent';
+        if (p < 0.28) return 'First Quarter';
+        if (p < 0.47) return 'Waxing Gibbous';
+        if (p < 0.53) return 'Full';
+        if (p < 0.72) return 'Waning Gibbous';
+        if (p < 0.78) return 'Last Quarter';
+        return 'Waning Crescent';
+      }
+
+      function updateStatusLine(simMs, envMs, weatherState, holidayState, fps, caughtUpToRealtime) {
+        const timelinePlacedBlocks = displayCountToTimelineCount(placedBlocks);
+        const source =
+          weatherState.source === 'live'
+            ? 'live weather'
+            : weatherState.source === 'archive'
+              ? 'archive weather'
+              : 'synthetic weather (fallback)';
+        const moon = solar.moon(envMs, OLYMPIA_LAT, OLYMPIA_LON);
+        const moonPct = Math.round(clamp(moon.illum * 100, 0, 100));
+        const moonPhase = moonPhaseName(moon.phase);
+        const holidayTags = [];
+        if (holidayState.christmas) holidayTags.push('Christmas');
+        if (holidayState.easter) holidayTags.push('Easter');
+        if (holidayState.arbor) holidayTags.push('Arbor Day');
+        if (holidayState.july4) holidayTags.push('July 4');
+
+        const holidayText = holidayTags.length > 0 ? ' | Holiday: ' + holidayTags.join(', ') : '';
+
+        simTimeDisplayEl.style.color = '';
+        blockInfoDisplayEl.style.color = '';
+        simTimeDisplayEl.textContent =
+          'Sim Time: ' + formatDateLong(simMs)
+          + ' | Sim Start: ' + formatDateYMD(START_MS)
+          + ' | Sim End: ' + formatDateYMD(END_MS);
+        simTimeDisplayEl.classList.toggle('live', !!caughtUpToRealtime);
+
+        blockInfoDisplayEl.textContent =
+          'Block ' + timelinePlacedBlocks.toLocaleString() + ' / ' + TIMELINE_TOTAL_BLOCKS.toLocaleString()
+          + ' | Weather code ' + weatherState.code
+          + ' cloud ' + weatherState.cloud.toFixed(0) + '%'
+          + ' rain ' + weatherState.precip.toFixed(2) + 'mm'
+          + ' snow ' + weatherState.snow.toFixed(2) + 'cm'
+          + ' | Moon ' + moonPhase + ' ' + moonPct + '%'
+          + ' | FPS ' + fps.toFixed(1)
+          + ' | ' + source
+          + holidayText;
+      }
+
+      function cameraStaticKey() {
+        return (
+          camera.x.toFixed(3) + '|'
+          + camera.y.toFixed(3) + '|'
+          + camera.z.toFixed(3) + '|'
+          + camera.yaw.toFixed(4) + '|'
+          + camera.pitch.toFixed(4)
+        );
+      }
+
+      function renderDepthFor(item) {
+        const cam = worldToCamera(item.x, item.y, item.z);
+        const radius = Math.sqrt(item.sx * item.sx + item.sy * item.sy + item.sz * item.sz) * 0.5;
+        return cam.z + radius;
+      }
+
+      function drawRenderItems(renderItems) {
+        renderItems.sort(function (a, b) { return b.depth - a.depth; });
+        for (let i = 0; i < renderItems.length; i += 1) {
+          const r = renderItems[i];
+          drawCuboid(r.item, r.alpha);
+          if (r.glow) drawBillboardSprite(r.item.x, r.item.y, r.item.z, 1.4, 0x57b5ff, 0.24);
+        }
+      }
+
+      function renderStaticLayer() {
+        const prevCtx = ctx;
+        ctx = staticCtx;
+        staticCtx.clearRect(0, 0, staticCanvas.width, staticCanvas.height);
+
+        drawGroundGrid();
+
+        const renderItems = [];
+        for (let i = 0; i < legacyChunks.length; i += 1) {
+          const c = legacyChunks[i];
+          renderItems.push({ kind: 'cube', item: c, depth: renderDepthFor(c), alpha: 0.86 });
+        }
+
+        for (let i = 0; i < legacyEdgeChunks.length; i += 1) {
+          const c = legacyEdgeChunks[i];
+          renderItems.push({ kind: 'cube', item: c, depth: renderDepthFor(c), alpha: 0.92 });
+        }
+
+        for (let i = 0; i < detailBlocks.length; i += 1) {
+          const c = detailBlocks[i];
+          renderItems.push({ kind: 'cube', item: c, depth: renderDepthFor(c), alpha: 0.95 });
+        }
+
+        drawRenderItems(renderItems);
+
+        drawGhostUnbuilt();
+        drawAxisLabels();
+
+        ctx = prevCtx;
+      }
+
+      function drawDynamicLayer(simMs, weatherState, holidayState, dt) {
+        const renderItems = [];
+
+        for (let i = 0; i < landingBuffer.length; i += 1) {
+          const c = landingBuffer[i];
+          renderItems.push({ kind: 'cube', item: c, depth: renderDepthFor(c), alpha: 0.96 });
+        }
+
+        for (let i = 0; i < fallingBlocks.length; i += 1) {
+          const c = fallingBlocks[i];
+          renderItems.push({ kind: 'cube', item: c, depth: renderDepthFor(c), alpha: 0.98, glow: true });
+        }
+
+        drawRenderItems(renderItems);
+        drawWeatherParticles(dt, weatherState);
+
+        if (weatherState.storm && Math.random() < dt * 0.65) {
+          ctx.fillStyle = 'rgba(190,222,255,0.18)';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        updateHolidayScene(simMs, dt);
+      }
+
+      function drawScene(simMs, envMs, weatherState, holidayState, dt) {
+        const camKey = cameraStaticKey();
+
+        if (
+          staticLayerDirty ||
+          camKey !== staticLayerCamKey ||
+          detailRevision !== staticLayerDetailRevision
+        ) {
+          renderStaticLayer();
+          staticLayerDirty = false;
+          staticLayerCamKey = camKey;
+          staticLayerDetailRevision = detailRevision;
+        }
+
+        ctx = mainCtx;
+        drawSky(envMs, weatherState);
+        mainCtx.drawImage(staticCanvas, 0, 0);
+        drawDynamicLayer(simMs, weatherState, holidayState, dt);
+      }
+
+      let fps = 0;
+      let fpsSmooth = 60;
+      let lastFpsUpdate = 0;
+      let lastHudUpdate = 0;
+      let lastStatusUpdate = 0;
+      let lastFrame = performance.now();
+
+      function loop(now) {
+        const dt = Math.min((now - lastFrame) / 1000, 0.12);
+        lastFrame = now;
+
+        if (dt > 0) {
+          const instFps = 1 / dt;
+          fpsSmooth = lerp(fpsSmooth, instFps, 0.08);
+          if (now - lastFpsUpdate > 250) {
+            fps = fpsSmooth;
+            lastFpsUpdate = now;
+          }
+        }
+
+        const nowMs = Date.now();
+        const targetBlocks = getTargetBlocksFromNow(nowMs);
+
+        if (simBlocksFloat < targetBlocks) {
+          const gap = targetBlocks - simBlocksFloat;
+          const catchupRate = gap > 1 ? Math.max(0.8, gap * 0.16) : 0.8;
+          simBlocksFloat = Math.min(targetBlocks, simBlocksFloat + catchupRate * dt);
+        } else {
+          simBlocksFloat = targetBlocks;
+        }
+
+        const desiredPlaced = Math.floor(simBlocksFloat);
+        const nearRealtime = (targetBlocks - desiredPlaced) <= 1;
+        advancePlacedBlocks(desiredPlaced, nearRealtime);
+        realtimeSmoothMode = nearRealtime && placedBlocks >= (targetBlocks - 1);
+        if (
+          legacyEdgeCamSignX !== 0 &&
+          legacyEdgeCamSignZ !== 0 &&
+          ((camera.x >= 0 ? 1 : -1) !== legacyEdgeCamSignX || (camera.z >= 0 ? 1 : -1) !== legacyEdgeCamSignZ)
+        ) {
+          detailNeedsRebuild = true;
+        }
+
+        if (detailNeedsRebuild && performance.now() - detailRebuildAt > 500) {
+          rebuildRenderCaches();
+          detailNeedsRebuild = false;
+          detailRebuildAt = performance.now();
+        }
+
+        updateFalling(now);
+        updateMist(dt);
+
+        const simMs = simMsFromPlacedBlocks(placedBlocks);
+        const liveMs = clamp(nowMs, START_MS, END_MS);
+        weatherArchive.prefetchAround(simMs);
+        weatherArchive.prefetchAround(liveMs);
+        const caughtUpToRealtime = placedBlocks >= targetBlocks;
+        const envMs = caughtUpToRealtime ? liveMs : simMs;
+        const envWeatherState = caughtUpToRealtime
+          ? ambientWeatherForNow(liveMs)
+          : weatherArchive.getWeather(simMs);
+        const holidayState = holidayStateForDate(simMs);
+
+        updateMovement(dt);
+        updateAutoPilot(dt);
+
+        drawScene(simMs, envMs, envWeatherState, holidayState, dt);
+
+        audioEngine.update(envWeatherState, holidayState, nowMs);
+        updateNewsTicker(simMs);
+
+        if (nowMs - lastHudUpdate > 1000) {
+          updateHud(liveMs);
+          lastHudUpdate = nowMs;
+        }
+
+        if (nowMs - lastStatusUpdate > 500) {
+          updateStatusLine(simMs, envMs, envWeatherState, holidayState, fps, caughtUpToRealtime);
+          lastStatusUpdate = nowMs;
+        }
+
+        requestAnimationFrame(loop);
+      }
+
+      window.addEventListener('error', function (e) {
+        simTimeDisplayEl.classList.remove('live');
+        simTimeDisplayEl.style.color = 'var(--critical)';
+        blockInfoDisplayEl.style.color = 'var(--critical)';
+        simTimeDisplayEl.textContent = 'Runtime Error';
+        blockInfoDisplayEl.textContent =
+          ': ' + (e && e.message ? e.message : 'unknown') + ' (check browser console)';
+      });
+
+      const initialNowMs = clamp(Date.now(), START_MS, END_MS);
+      updateHud(initialNowMs);
+      updateNewsTicker(initialNowMs);
+      updateStatusLine(initialNowMs, initialNowMs, weatherArchive.synthetic(initialNowMs), {
+        christmas: false, easter: false, arbor: false, july4: false,
+      }, 0, false);
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
