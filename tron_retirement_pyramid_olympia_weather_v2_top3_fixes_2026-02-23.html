@@ -43,12 +43,12 @@
     #hud {
       position: fixed;
       top: 10px;
-      left: 14px;
-      right: 14px;
-      width: auto;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(1360px, calc(100vw - 24px));
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 14px;
+      gap: 10px;
       z-index: 12;
       pointer-events: none;
     }
@@ -58,19 +58,19 @@
       background: linear-gradient(145deg, rgba(3, 12, 26, 0.78), var(--hud-bg));
       box-shadow: 0 0 24px rgba(63, 243, 255, 0.13), inset 0 0 30px rgba(79, 149, 255, 0.12);
       border-radius: 8px;
-      padding: 14px 20px 16px 20px;
+      padding: 10px 14px 11px;
       backdrop-filter: blur(3px);
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 5px;
     }
 
     .panel h2 {
       margin: 0;
       font-family: "Eurostile Extended", "Bank Gothic", "Microgramma D Extended", sans-serif;
-      font-size: clamp(20px, 2.35vw, 36px);
+      font-size: clamp(15px, 1.15vw, 24px);
       font-weight: 700;
-      letter-spacing: 0.15em;
+      letter-spacing: 0.13em;
       color: var(--neon-cyan);
       text-transform: uppercase;
       text-shadow: 0 0 14px rgba(63, 243, 255, 0.6);
@@ -79,11 +79,11 @@
     .metrics {
       margin: 0;
       font-family: "Eurostile Extended", "Bank Gothic", "Microgramma D Extended", "Segoe UI", sans-serif;
-      font-size: clamp(20px, 1.65vw, 32px);
-      letter-spacing: 0.05em;
+      font-size: clamp(10px, 0.92vw, 17px);
+      letter-spacing: 0.03em;
       font-weight: 700;
       color: var(--text-main);
-      line-height: 1.42;
+      line-height: 1.36;
       white-space: pre-line;
       overflow: visible;
       text-overflow: clip;
@@ -95,8 +95,8 @@
 
     #statusLine {
       position: fixed;
-      top: 200px;
-      left: 16px;
+      top: 0;
+      left: 0;
       z-index: 11;
       font-size: clamp(11px, 1.1vw, 13px);
       color: var(--text-dim);
@@ -246,7 +246,13 @@
     }
 
     @media (max-width: 960px) {
-      #hud { grid-template-columns: 1fr; }
+      #hud {
+        grid-template-columns: 1fr;
+        left: 8px;
+        right: 8px;
+        width: auto;
+        transform: none;
+      }
       #statusLine,
       #controlsHint {
         top: auto;
@@ -308,6 +314,7 @@
 
       const elapsedMetricsEl = document.getElementById('elapsedMetrics');
       const remainingMetricsEl = document.getElementById('remainingMetrics');
+      const hudEl = document.getElementById('hud');
       const statusLineEl = document.getElementById('statusLine');
       const simTimeDisplayEl = document.getElementById('simTimeDisplay');
       const blockInfoDisplayEl = document.getElementById('blockInfoDisplay');
@@ -1303,12 +1310,12 @@
       }
 
       const camera = {
-        x: BASE_SIZE * 1.2,
-        y: BASE_SIZE * 0.6,
-        z: BASE_SIZE * 1.35,
+        x: BASE_SIZE * 1.5,
+        y: BASE_SIZE * 0.72,
+        z: BASE_SIZE * 1.62,
         yaw: Math.PI * 1.2,
         pitch: -0.38,
-        fov: 62 * Math.PI / 180,
+        fov: 68 * Math.PI / 180,
       };
 
       const movement = {
@@ -1409,6 +1416,20 @@
         staticCanvas.width = canvas.width;
         staticCanvas.height = canvas.height;
         staticLayerDirty = true;
+        layoutHudAnchors();
+      }
+
+      function layoutHudAnchors() {
+        if (window.innerWidth <= 960) {
+          statusLineEl.style.top = '';
+          statusLineEl.style.left = '';
+          statusLineEl.style.maxWidth = '';
+          return;
+        }
+        const hudRect = hudEl.getBoundingClientRect();
+        statusLineEl.style.left = Math.round(hudRect.left) + 'px';
+        statusLineEl.style.top = Math.round(hudRect.bottom + 8) + 'px';
+        statusLineEl.style.maxWidth = Math.round(hudRect.width) + 'px';
       }
 
       window.addEventListener('resize', resize);
@@ -1510,7 +1531,12 @@
         const orbitSpeed = realtimeSmoothMode ? 0.0011 : 0.0018;
         const angle = t * orbitSpeed * Math.PI * 2;
 
-        const nearRadius = lerp(BASE_SIZE * 0.26, BASE_SIZE * 0.42, (Math.sin(t * 0.006) + 1) * 0.5);
+        const topIdx = clamp(Math.max(placedBlocks - 1, 0), 0, MAX_BLOCK_INDEX);
+        const topLevel = blockIndexToLevel(topIdx);
+        const topSide = layerSideForLevel(topLevel);
+        const nearRadiusBase = lerp(BASE_SIZE * 0.26, BASE_SIZE * 0.42, (Math.sin(t * 0.006) + 1) * 0.5);
+        const earlyPhaseRadius = topSide * 0.74;
+        const nearRadius = Math.max(nearRadiusBase, earlyPhaseRadius);
         const farRadius = BASE_SIZE * (1.18 + 0.22 * Math.sin(t * 0.0018 + 1.6));
         const radius = lerp(nearRadius, farRadius, wideTour);
 
@@ -1522,7 +1548,9 @@
 
         const tx = focusX + Math.cos(angle) * radius * xSkew;
         const tz = focusZ + Math.sin(angle) * radius * zSkew;
-        const nearY = focusY + BASE_SIZE * (0.13 + 0.014 * Math.sin(t * 0.006 + 0.7));
+        const nearYBase = BASE_SIZE * (0.13 + 0.014 * Math.sin(t * 0.006 + 0.7));
+        const earlyPhaseLift = topSide * 0.16;
+        const nearY = focusY + Math.max(nearYBase, earlyPhaseLift);
         const farY = BASE_SIZE * (0.84 + 0.07 * Math.sin(t * 0.0022 + 0.25));
         const ty = lerp(nearY, farY, wideTour);
 
@@ -2765,6 +2793,7 @@
 
         elapsedMetricsEl.textContent = formatDurationMetrics(elapsedSec, pct, 'Percent Elapsed');
         remainingMetricsEl.textContent = formatDurationMetrics(remainingSec, 100 - pct, 'Percent Remaining');
+        layoutHudAnchors();
       }
 
       function moonPhaseName(phase) {
