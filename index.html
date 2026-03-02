@@ -135,24 +135,6 @@
       white-space: normal;
     }
 
-    #controlsHint {
-      position: fixed;
-      right: 16px;
-      top: 322px;
-      z-index: 11;
-      max-width: min(42vw, 460px);
-      border-radius: 6px;
-      border: 1px solid rgba(63, 243, 255, 0.35);
-      background: rgba(2, 11, 22, 0.7);
-      padding: 8px 11px;
-      font-size: clamp(11px, 1.15vw, 13px);
-      color: #b7e9ff;
-      letter-spacing: 0.03em;
-      line-height: 1.35;
-      box-shadow: 0 0 18px rgba(63, 243, 255, 0.15);
-      pointer-events: none;
-    }
-
     #tickerWrap {
       position: fixed;
       left: 0;
@@ -207,42 +189,55 @@
       box-shadow: 0 0 18px rgba(255, 126, 126, 0.16);
     }
 
-    #droneSpeedWrap {
+    #controlsTipWrap {
       position: fixed;
       right: 16px;
       top: 230px;
       z-index: 16;
-      width: min(30vw, 360px);
-      border-radius: 8px;
-      border: 1px solid rgba(63, 243, 255, 0.38);
-      background: rgba(4, 15, 28, 0.76);
-      box-shadow: 0 0 18px rgba(63, 243, 255, 0.13);
-      padding: 8px 10px 10px;
       pointer-events: auto;
     }
 
-    #droneSpeedLabel {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
-      color: #ccf2ff;
+    #controlsTipButton {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 1px solid rgba(63, 243, 255, 0.5);
+      background: rgba(4, 15, 28, 0.82);
+      color: #d6f4ff;
       font-size: clamp(11px, 1.1vw, 13px);
       letter-spacing: 0.07em;
-      text-transform: uppercase;
-      margin-bottom: 8px;
       text-shadow: 0 0 9px rgba(63, 243, 255, 0.24);
-    }
-
-    #droneSpeedValue {
-      color: #7ff8ff;
       font-weight: 700;
+      cursor: help;
+      box-shadow: 0 0 14px rgba(63, 243, 255, 0.14);
     }
 
-    #droneSpeedSlider {
-      width: 100%;
-      accent-color: #3ff3ff;
-      cursor: pointer;
+    #controlsTooltip {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      width: min(40vw, 460px);
+      border-radius: 6px;
+      border: 1px solid rgba(63, 243, 255, 0.35);
+      background: rgba(2, 11, 22, 0.92);
+      padding: 8px 11px;
+      font-size: clamp(11px, 1.15vw, 13px);
+      color: #b7e9ff;
+      letter-spacing: 0.03em;
+      line-height: 1.35;
+      box-shadow: 0 0 18px rgba(63, 243, 255, 0.15);
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 120ms ease, transform 120ms ease;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    #controlsTipWrap:hover #controlsTooltip,
+    #controlsTipWrap:focus-within #controlsTooltip {
+      opacity: 1;
+      transform: translateY(0);
+      visibility: visible;
     }
 
     @media (max-width: 960px) {
@@ -253,16 +248,15 @@
         width: auto;
         transform: none;
       }
-      #statusLine,
-      #controlsHint {
+      #statusLine {
         top: auto;
         bottom: 50px;
         max-width: 46vw;
       }
       #statusLine { left: 8px; }
-      #controlsHint { right: 8px; }
       #soundToggle { right: 8px; top: 72px; }
-      #droneSpeedWrap { right: 8px; top: 112px; width: min(44vw, 320px); }
+      #controlsTipWrap { right: 8px; top: 112px; }
+      #controlsTooltip { width: min(72vw, 360px); }
     }
   </style>
 </head>
@@ -285,21 +279,16 @@
     <span id="blockInfoDisplay"></span>
   </div>
 
-  <div id="controlsHint">
-    Drone controls: click scene to lock pointer. Move with W/A/S/D, rise with R, drop with F, sprint with Shift. Use Sound toggle and Auto Drone Speed at top-right. Auto slow-orbit resumes after 60s of no input.
-  </div>
-
   <div id="tickerWrap">
     <div id="tickerTrack">Initializing historical event feed...</div>
   </div>
 
   <button id="soundToggle" type="button">Sound: On</button>
-  <div id="droneSpeedWrap">
-    <div id="droneSpeedLabel">
-      <span>Auto Drone Speed</span>
-      <span id="droneSpeedValue">1.00x</span>
+  <div id="controlsTipWrap">
+    <button id="controlsTipButton" type="button" aria-label="Show drone controls">?</button>
+    <div id="controlsTooltip">
+      Drone controls: click scene to lock pointer. Move with W/A/S/D, rise with R, drop with F, sprint with Shift. Use Sound toggle at top-right. Auto slow-orbit resumes after 60s of no input.
     </div>
-    <input id="droneSpeedSlider" type="range" min="0.20" max="3.00" step="0.05" value="1.00" />
   </div>
 
   <script>
@@ -320,8 +309,6 @@
       const blockInfoDisplayEl = document.getElementById('blockInfoDisplay');
       const tickerTrackEl = document.getElementById('tickerTrack');
       const soundToggleEl = document.getElementById('soundToggle');
-      const droneSpeedSliderEl = document.getElementById('droneSpeedSlider');
-      const droneSpeedValueEl = document.getElementById('droneSpeedValue');
 
       const START_DATE = new Date('1994-01-05T00:00:00-08:00');
       const END_DATE = new Date('2026-06-25T23:59:50-07:00');
@@ -1857,16 +1844,6 @@
         refreshSoundToggle();
       });
       refreshSoundToggle();
-
-      function refreshDroneSpeedDisplay() {
-        droneSpeedValueEl.textContent = autoDroneSpeedMultiplier.toFixed(2) + 'x';
-      }
-
-      droneSpeedSliderEl.addEventListener('input', function (e) {
-        autoDroneSpeedMultiplier = clamp(Number(e.target.value), 0.2, 3.0);
-        refreshDroneSpeedDisplay();
-      });
-      refreshDroneSpeedDisplay();
 
       let placedBlocks = 0;
       let simBlocksFloat = 0;
