@@ -2444,7 +2444,8 @@
 
       function drawCloudDeck(weather, daylight) {
         const cloudFrac = clamp(weather.cloud / 100, 0, 1);
-        if (cloudFrac < 0.08) return;
+        const visibleCloudFrac = Math.pow(cloudFrac, 1.35);
+        if (visibleCloudFrac < 0.05) return;
 
         const visualSeed = weatherVisualHash * 0.000001;
         const wind = clamp(weather.wind / 22, 0, 2.2);
@@ -2458,7 +2459,7 @@
           const puff = cloudPuffs[i];
           const s = visualSeed + i * 1.73205080757;
           const presence = hash01(i * 3.17 + visualSeed * 17.0);
-          if (presence > cloudFrac * 1.16) continue;
+          if (presence > visibleCloudFrac * 1.10) continue;
 
           const drift = (puff.drift + hash01(s + 0.41) * Math.PI * 2 + wind * 0.2) % (Math.PI * 2);
           const az = puff.az + drift * 0.34;
@@ -2467,7 +2468,7 @@
 
           const p = skyScreenFromAzAlt(az, alt);
           const r = canvas.height * (0.022 + puff.size * 0.04);
-          const alpha = clamp((0.08 + 0.34 * cloudFrac) * puff.density, 0.04, 0.42);
+          const alpha = clamp((0.05 + 0.28 * visibleCloudFrac) * puff.density, 0.03, 0.34);
 
           ctx.save();
           ctx.translate(p.x, p.y);
@@ -2488,11 +2489,12 @@
         const cloud = clamp(weather.cloud / 100, 0, 1);
         const rain = clamp(weather.precip / 2.4, 0, 1);
         const snowFrac = clamp(weather.snow / 1.7, 0, 1);
+        const clearDay = clamp(smoothstep(0.10, 0.55, altitude) * (1 - cloud) * (1 - rain * 0.9), 0, 1);
 
         const night = hslToHex(0.63, 0.52, 0.06);
         const twilight = hslToHex(0.61, 0.44, 0.22);
         const dawn = hslToHex(0.08, 0.78, 0.53);
-        const midday = hslToHex(0.57, 0.86, 0.66);
+        const midday = hslToHex(0.57, 0.90, 0.74);
 
         let base;
         if (altitude <= -0.30) base = night;
@@ -2510,6 +2512,7 @@
         if (rain > 0.15) base = blendHex(base, 0x73859f, rain * 0.42);
         if (weather.code >= 95) base = blendHex(base, 0x4f5f79, 0.50);
         if (snowFrac > 0.05) base = blendHex(base, 0xd6e5ff, snowFrac * 0.28);
+        if (clearDay > 0.05) base = blendHex(base, 0x7fd8ff, clearDay * 0.32);
 
         if (altitude < -0.10) {
           const moonBoost = clamp((moon.illum - 0.2) * 0.5, 0, 0.16);
@@ -2538,9 +2541,13 @@
         const skyHex = skyHexFromAtmosphere(simMs, weather, sun, moon);
         const daylight = clamp(smoothstep(-0.12, 0.3, sun.altitude), 0, 1);
         const cloudFrac = clamp(weather.cloud / 100, 0, 1);
+        const rainFrac = clamp(weather.precip / 2.4, 0, 1);
         const nightMix = 1 - daylight;
-        const upper = blendHex(skyHex, 0x010208, clamp(0.34 + nightMix * 0.62 + cloudFrac * 0.2, 0.24, 0.96));
-        const lower = blendHex(skyHex, 0x040b16, clamp(0.24 + nightMix * 0.54 + cloudFrac * 0.16, 0.18, 0.9));
+        const clearDay = clamp(daylight * (1 - cloudFrac) * (1 - rainFrac * 0.9), 0, 1);
+        const upperDark = clamp(0.34 + nightMix * 0.62 + cloudFrac * 0.2, 0.24, 0.96);
+        const lowerDark = clamp(0.24 + nightMix * 0.54 + cloudFrac * 0.16, 0.18, 0.9);
+        const upper = blendHex(skyHex, 0x010208, lerp(upperDark, Math.max(0.16, upperDark - 0.18), clearDay));
+        const lower = blendHex(skyHex, 0x040b16, lerp(lowerDark, Math.max(0.11, lowerDark - 0.14), clearDay));
 
         const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
         g.addColorStop(0, rgbaHex(upper, 1));
@@ -3100,14 +3107,12 @@
         const envWeatherState = caughtUpToRealtime
           ? ambientWeatherForNow(liveMs)
           : weatherArchive.getWeather(simMs);
-        const visualMs = simMs;
-        const visualWeatherState = weatherArchive.getWeather(simMs);
         const holidayState = holidayStateForDate(simMs);
 
         updateMovement(dt);
         updateAutoPilot(dt);
 
-        drawScene(simMs, visualMs, visualWeatherState, holidayState, dt);
+        drawScene(simMs, envMs, envWeatherState, holidayState, dt);
 
         audioEngine.update(envWeatherState, holidayState, nowMs);
         updateNewsTicker(simMs);
