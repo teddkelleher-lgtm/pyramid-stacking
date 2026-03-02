@@ -420,6 +420,46 @@
         });
       }
 
+      const pacificOffsetFormatter = new Intl.DateTimeFormat('en-US', {
+        timeZone: PACIFIC_TZ,
+        timeZoneName: 'shortOffset',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
+
+      function pacificOffsetMinutesAt(ms) {
+        const parts = pacificOffsetFormatter.formatToParts(new Date(ms));
+        let zone = 'GMT-8';
+        for (let i = 0; i < parts.length; i += 1) {
+          if (parts[i].type === 'timeZoneName') {
+            zone = parts[i].value;
+            break;
+          }
+        }
+        const normalized = zone.replace('\u2212', '-').replace('UTC', 'GMT');
+        const match = normalized.match(/GMT([+-])(\d{1,2})(?::?(\d{2}))?/);
+        if (!match) return -8 * 60;
+        const sign = match[1] === '-' ? -1 : 1;
+        const hh = Number(match[2]) || 0;
+        const mm = Number(match[3] || '0');
+        return sign * (hh * 60 + mm);
+      }
+
+      function utcMsForPacificLocal(y, m, d, hh, mm) {
+        const localAsUtc = Date.UTC(y, m - 1, d, hh, mm, 0, 0);
+        let offset = pacificOffsetMinutesAt(localAsUtc);
+        let utcMs = localAsUtc - offset * 60000;
+        const correctedOffset = pacificOffsetMinutesAt(utcMs);
+        if (correctedOffset !== offset) {
+          utcMs = localAsUtc - correctedOffset * 60000;
+        }
+        return utcMs;
+      }
+
       function hexToRgb(hex) {
         return {
           r: (hex >> 16) & 255,
@@ -1258,13 +1298,84 @@
       const SEC_HOUR = 3600;
       const SEC_MIN = 60;
 
-      function formatDurationMetrics(seconds, percentage, percentageLabel) {
+      const WORK_MIN_START = 7 * 60;
+      const WORK_MIN_LUNCH_START = 12 * 60;
+      const WORK_MIN_LUNCH_END = 12 * 60 + 30;
+      const WORK_MIN_END = 17 * 60 + 50;
+
+      const workSegments = [];
+
+      function pushWorkSegment(startMs, endMs) {
+        const s = clamp(startMs, START_MS, END_MS);
+        const e = clamp(endMs, START_MS, END_MS);
+        if (e <= s) return;
+        workSegments.push({ start: s, end: e });
+      }
+
+      (function buildWorkSegments() {
+        const startDp = datePartsPacific(START_MS);
+        const endDp = datePartsPacific(END_MS);
+        const startDateUtc = Date.UTC(Number(startDp.y), Number(startDp.m) - 1, Number(startDp.d));
+        const endDateUtc = Date.UTC(Number(endDp.y), Number(endDp.m) - 1, Number(endDp.d));
+
+        for (let dateUtc = startDateUtc; dateUtc <= endDateUtc; dateUtc += DAY_MS) {
+          const d = new Date(dateUtc);
+          const y = d.getUTCFullYear();
+          const m = d.getUTCMonth() + 1;
+          const day = d.getUTCDate();
+          const dow = d.getUTCDay();
+          if (dow < 1 || dow > 4) continue;
+
+          pushWorkSegment(
+            utcMsForPacificLocal(y, m, day, Math.floor(WORK_MIN_START / 60), WORK_MIN_START % 60),
+            utcMsForPacificLocal(y, m, day, Math.floor(WORK_MIN_LUNCH_START / 60), WORK_MIN_LUNCH_START % 60)
+          );
+          pushWorkSegment(
+            utcMsForPacificLocal(y, m, day, Math.floor(WORK_MIN_LUNCH_END / 60), WORK_MIN_LUNCH_END % 60),
+            utcMsForPacificLocal(y, m, day, Math.floor(WORK_MIN_END / 60), WORK_MIN_END % 60)
+          );
+        }
+      })();
+
+      const workSegStarts = new Array(workSegments.length);
+      const workSegEnds = new Array(workSegments.length);
+      const workSegPrefixMs = new Array(workSegments.length + 1);
+      workSegPrefixMs[0] = 0;
+      for (let i = 0; i < workSegments.length; i += 1) {
+        workSegStarts[i] = workSegments[i].start;
+        workSegEnds[i] = workSegments[i].end;
+        workSegPrefixMs[i + 1] = workSegPrefixMs[i] + (workSegEnds[i] - workSegStarts[i]);
+      }
+      const TOTAL_WORK_MS = workSegPrefixMs[workSegPrefixMs.length - 1];
+
+      function upperBound(arr, value) {
+        let lo = 0;
+        let hi = arr.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (arr[mid] <= value) lo = mid + 1;
+          else hi = mid;
+        }
+        return lo;
+      }
+
+      function cumulativeWorkMsAt(ms) {
+        const t = clamp(ms, START_MS, END_MS);
+        const endedCount = upperBound(workSegEnds, t);
+        let total = workSegPrefixMs[endedCount];
+
+        if (endedCount < workSegStarts.length && workSegStarts[endedCount] < t) {
+          total += Math.min(t, workSegEnds[endedCount]) - workSegStarts[endedCount];
+        }
+        return total;
+      }
+
+      function formatDurationMetrics(seconds, workdayHours, percentage, percentageLabel) {
         const years = seconds / SEC_YEAR;
         const months = seconds / SEC_MONTH;
         const weeks = seconds / SEC_WEEK;
         const days = seconds / SEC_DAY;
         const hours = seconds / SEC_HOUR;
-        const workdayHours = seconds / (SEC_DAY / 8);
         const minutes = seconds / SEC_MIN;
 
         const yearDp = metricPrecision(SEC_YEAR);
@@ -1272,7 +1383,7 @@
         const weekDp = metricPrecision(SEC_WEEK);
         const dayDp = metricPrecision(SEC_DAY);
         const hourDp = metricPrecision(SEC_HOUR);
-        const workHourDp = metricPrecision(SEC_DAY / 8);
+        const workHourDp = metricPrecision(SEC_HOUR);
         const minDp = metricPrecision(SEC_MIN);
         const secDp = metricPrecision(1);
 
@@ -2790,9 +2901,12 @@
         const totalSec = CAREER_MS / 1000;
         const remainingSec = clamp(totalSec - elapsedSec, 0, totalSec);
         const pct = (elapsedSec / totalSec) * 100;
+        const elapsedWorkMs = cumulativeWorkMsAt(simMs);
+        const elapsedWorkHours = elapsedWorkMs / 3600000;
+        const remainingWorkHours = Math.max(0, (TOTAL_WORK_MS - elapsedWorkMs) / 3600000);
 
-        elapsedMetricsEl.textContent = formatDurationMetrics(elapsedSec, pct, 'Percent Elapsed');
-        remainingMetricsEl.textContent = formatDurationMetrics(remainingSec, 100 - pct, 'Percent Remaining');
+        elapsedMetricsEl.textContent = formatDurationMetrics(elapsedSec, elapsedWorkHours, pct, 'Percent Elapsed');
+        remainingMetricsEl.textContent = formatDurationMetrics(remainingSec, remainingWorkHours, 100 - pct, 'Percent Remaining');
         layoutHudAnchors();
       }
 
